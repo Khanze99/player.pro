@@ -20,7 +20,7 @@ const BASE_HEIGHT = 60;
 const FAB_SIZE = 58;
 const FAB_LIFT = 14;
 
-export function HomeTabBar({ state, descriptors, navigation, insets }: TabBarProps) {
+export function HomeTabBar({ state, descriptors, emitter, navigateToTab, insets }: TabBarProps) {
   const th = useTheme();
   const styles = useStyles(makeStyles);
 
@@ -40,9 +40,9 @@ export function HomeTabBar({ state, descriptors, navigation, insets }: TabBarPro
   const right = visible.slice(mid);
 
   const go = (route: RouteItem) => {
-    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true } as never);
-    if (!(event as { defaultPrevented?: boolean }).defaultPrevented) {
-      navigation.navigate(route.name as never);
+    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (state.routes[state.index]?.key !== route.key && !event.defaultPrevented) {
+      navigateToTab(route.key);
     }
   };
 

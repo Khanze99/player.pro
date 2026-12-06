@@ -9,15 +9,11 @@
 // на web (PWA) этот компонент не используется, экраны там оставляют
 // нативный RefreshControl (план, решение «веб — без жеста»).
 //
-// Скролл — ScrollView из react-native-gesture-handler (не из react-native):
-// обычный RN ScrollView и наш Pan-жест — разные системы распознавания
-// жестов, и без .simultaneousWithExternalGesture Pan либо не получает тачи
-// вообще (ScrollView их забирает первым), либо конфликтует с обычным
-// скроллом. GH-шный ScrollView интегрирован с тем же gesture-handler'ом,
-// что и наш Pan, поэтому simultaneousWithExternalGesture на него реально
-// работает.
+// Нативный скролл подключён через Gesture.Native: Pan и ScrollView должны
+// распознавать движение одновременно. В RNGH 3 ref ScrollView больше не
+// представляет его жест, поэтому связываем сами жесты, а не ref компонента.
 
-import { useCallback, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -27,11 +23,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import {
-  Gesture,
-  GestureDetector,
-  ScrollView as GHScrollView,
-} from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedReaction,
@@ -47,7 +39,6 @@ import { useTheme } from '../theme';
 const PULL_THRESHOLD = 70;
 const REVEAL_HEIGHT = 64;
 
-const AnimatedGHScrollView = Animated.createAnimatedComponent(GHScrollView);
 
 interface Props {
   refreshing: boolean;
@@ -58,11 +49,7 @@ interface Props {
 
 export function PullToRefresh({ refreshing, onRefresh, contentContainerStyle, children }: Props) {
   const th = useTheme();
-  // Обычный React-ref (не useAnimatedRef) — simultaneousWithExternalGesture
-  // ждёт именно RefObject<ComponentType>, типы useAnimatedRef с ним не совпадают.
-  // Ref нужен только для привязки к жесту (simultaneity), scrollTo/measure через
-  // него не дёргаем — scrollY идёт отдельным shared value из onScroll.
-  const scrollRef = useRef<ComponentRef<typeof AnimatedGHScrollView>>(null);
+  const nativeScroll = Gesture.Native();
   const scrollY = useSharedValue(0);
   const pull = useSharedValue(0);
 
@@ -93,13 +80,7 @@ export function PullToRefresh({ refreshing, onRefresh, contentContainerStyle, ch
   });
 
   const pan = Gesture.Pan()
-    // Штатный паттерн Gesture-билдера RNGH — конфиг собирается прямо в теле
-    // рендера, ref не разыменовывается синхронно тут же, а передаётся внутрь
-    // для привязки гестуры (резолвится самим RNGH при подключении). Эслинт
-    // (экспериментальное react-compiler-правило react-hooks/refs) этого не
-    // знает и видит просто «ref передали в функцию во время рендера».
-    // eslint-disable-next-line react-hooks/refs
-    .simultaneousWithExternalGesture(scrollRef)
+    .simultaneousWithExternalGesture(nativeScroll)
     .activeOffsetY(12)
     .failOffsetX([-16, 16])
     // pull мутируется из нескольких мест (здесь и в onEnd ниже, и в реакции
@@ -134,14 +115,15 @@ export function PullToRefresh({ refreshing, onRefresh, contentContainerStyle, ch
         <Animated.View style={[styles.reveal, revealStyle]}>
           <PulseLoader size={40} color={th.brand} />
         </Animated.View>
-        <AnimatedGHScrollView
-          ref={scrollRef}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          contentContainerStyle={contentContainerStyle}
-        >
-          {children}
-        </AnimatedGHScrollView>
+        <GestureDetector gesture={nativeScroll}>
+          <Animated.ScrollView
+            onScroll={scrollHandler}
+            scrollEventThrottle={16}
+            contentContainerStyle={contentContainerStyle}
+          >
+            {children}
+          </Animated.ScrollView>
+        </GestureDetector>
       </View>
     </GestureDetector>
   );

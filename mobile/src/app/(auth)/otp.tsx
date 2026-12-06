@@ -2,7 +2,7 @@
 
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { post } from '@/api/client';
@@ -24,7 +24,7 @@ export default function Otp() {
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const [code, setCode] = useState('');
   const [error, setError] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const verify = async (fullCode: string) => {
     try {

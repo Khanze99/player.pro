@@ -5,7 +5,7 @@
 // здесь только геометрия и цвет.
 
 import { useRef } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
@@ -101,7 +101,7 @@ export function ActivityHeatmap({ wellnessDates, rpeDates, onCellPress }: Props)
   const th = useTheme();
   const styles = useStyles(makeStyles);
   const { t, i18n } = useTranslation();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const { cells, months } = buildGrid(wellnessDates, rpeDates, i18n.language);
   const colorFor: Record<DayState, string> = {

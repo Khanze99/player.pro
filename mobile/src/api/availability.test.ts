@@ -10,7 +10,7 @@ jest.mock('./client', () => ({ api: jest.fn(), post: jest.fn() }));
 
 type QueryOptions = { queryKey: unknown[]; enabled?: boolean; queryFn: () => Promise<unknown> };
 type MutationOptions = { mutationFn: (payload: AvailabilityPayload) => Promise<unknown>; onSuccess: (saved: AvailabilitySaved) => Promise<void> };
-const cache = { setQueryData: jest.fn(), invalidateQueries: jest.fn<() => Promise<void>>() };
+const cache = { setQueryData: jest.fn(), invalidateQueries: jest.fn<(filters: { queryKey: string[] }) => Promise<void>>() };
 
 beforeEach(() => {
   jest.clearAllMocks();
