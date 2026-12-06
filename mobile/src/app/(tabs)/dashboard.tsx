@@ -279,8 +279,10 @@ function PlayerRow({ player, tab }: { player: SquadPlayer; tab: StatusTab }) {
       onPress={() => router.push({ pathname: '/athlete/[id]', params: { id: player.athlete_id, name: player.name } })}
       style={styles.row}
     >
-      <View style={[styles.badge, { borderColor: color }]}>
-        <Text style={styles.badgeText}>{value}</Text>
+      <View style={[styles.badge, tab === 'availability' && styles.availabilityBadge, { borderColor: color }]}>
+        <Text style={[styles.badgeText, tab === 'availability' && styles.availabilityBadgeText]} numberOfLines={1}>
+          {value}
+        </Text>
       </View>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -551,6 +553,23 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontFamily: th.font.display, fontSize: 14, color: th.text },
+  availabilityBadge: {
+    width: 'auto',
+    minWidth: 72,
+    height: 'auto',
+    minHeight: 40,
+    paddingHorizontal: spacing.s,
+    paddingVertical: spacing.s,
+    flexShrink: 0,
+  },
+  availabilityBadgeText: {
+    fontFamily: th.font.bold,
+    fontSize: 16,
+    lineHeight: 20,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
   eventDot: { width: 8, height: 8, borderRadius: 4 },
   severityBar: { width: 3, height: 32, borderRadius: 2 },
 
