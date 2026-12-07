@@ -43,7 +43,12 @@ async def build_org(client, sport: str | None = None, suffix: str = ""):
     ]:
         resp = await client.post(
             "/api/v1/organizations/invites",
-            json={"identifier": identifier, "global_role": role, "team_id": team_id, "team_role": team_role},
+            json={
+                "identifier": identifier,
+                "global_role": role,
+                "team_ids": [team_id],
+                "team_role": team_role,
+            },
             headers=admin["headers"],
         )
         assert resp.status_code == 201, resp.text

@@ -18,7 +18,12 @@ def _is_staff_role(role: TeamRole) -> bool:
 
 
 async def has_role_category_conflict(
-    db: AsyncSession, user_id: uuid.UUID, team_role: TeamRole, *, exclude_team_id: uuid.UUID | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    team_role: TeamRole,
+    *,
+    exclude_team_id: uuid.UUID | None = None,
+    exclude_team_ids: tuple[uuid.UUID, ...] = (),
 ) -> bool:
     """У пользователя уже есть членство другой категории (игрок vs штаб)?
 
@@ -29,16 +34,26 @@ async def has_role_category_conflict(
     """
     target_is_staff = _is_staff_role(team_role)
     stmt = select(TeamMembership.team_role).where(TeamMembership.user_id == user_id)
+    excluded = set(exclude_team_ids)
     if exclude_team_id is not None:
-        stmt = stmt.where(TeamMembership.team_id != exclude_team_id)
+        excluded.add(exclude_team_id)
+    if excluded:
+        stmt = stmt.where(TeamMembership.team_id.not_in(excluded))
     rows = await db.execute(stmt)
     return any(_is_staff_role(TeamRole(existing)) != target_is_staff for (existing,) in rows)
 
 
 async def ensure_single_role_category(
-    db: AsyncSession, user_id: uuid.UUID, team_role: TeamRole, *, exclude_team_id: uuid.UUID | None = None
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    team_role: TeamRole,
+    *,
+    exclude_team_id: uuid.UUID | None = None,
+    exclude_team_ids: tuple[uuid.UUID, ...] = (),
 ) -> None:
-    if await has_role_category_conflict(db, user_id, team_role, exclude_team_id=exclude_team_id):
+    if await has_role_category_conflict(
+        db, user_id, team_role, exclude_team_id=exclude_team_id, exclude_team_ids=exclude_team_ids
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="У пользователя уже есть роль другой категории (игрок/штаб) в другой команде",

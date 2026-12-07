@@ -1,7 +1,6 @@
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser, DbSession
-from app.core import authz
 from app.schemas.organization import (
     InvitationCreateIn,
     InvitationOut,
@@ -25,5 +24,5 @@ async def my_organization(user: CurrentUser, db: DbSession):
 
 @router.post("/invites", response_model=InvitationOut, status_code=201)
 async def create_invite(data: InvitationCreateIn, user: CurrentUser, db: DbSession):
-    await authz.require_org_admin(user)
+    """Администратор или тренер выбранных команд приглашает пользователя."""
     return await invitations_service.create_invitation(db, user, data)

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models.invitation import Invitation
+from app.models.invitation import Invitation, InvitationTeam
 from app.models.organization import Organization
 from app.models.team import TeamMembership
 from tests.conftest import register_user
@@ -31,7 +31,12 @@ async def _org_with_two_teams(client, admin_email: str) -> tuple[dict, str, str]
 async def _invite_and_register(client, admin: dict, identifier: str, team_id: str, team_role: str) -> dict:
     resp = await client.post(
         "/api/v1/organizations/invites",
-        json={"identifier": identifier, "global_role": "player", "team_id": team_id, "team_role": team_role},
+        json={
+            "identifier": identifier,
+            "global_role": "player" if team_role == "athlete" else "staff",
+            "team_ids": [team_id],
+            "team_role": team_role,
+        },
         headers=admin["headers"],
     )
     assert resp.status_code == 201, resp.text
@@ -102,7 +107,7 @@ async def test_create_invitation_rejects_mixed_category_for_existing_user(client
         json={
             "identifier": "athlete-cat-4@org.com",
             "global_role": "staff",
-            "team_id": team_b,
+            "team_ids": [team_b],
             "team_role": "coach",
         },
         headers=admin["headers"],
@@ -126,7 +131,7 @@ async def test_consume_invite_skips_team_assignment_on_conflict(client, db):
         identifier="athlete-cat-5@org.com",
         org_id=org.id,
         global_role="staff",
-        team_id=team_b,
+        teams=[InvitationTeam(team_id=team_b)],
         team_role="coach",
         invited_by=admin["user_id"],
         expires_at=datetime.now(UTC) + timedelta(days=7),

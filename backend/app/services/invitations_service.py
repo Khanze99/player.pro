@@ -1,11 +1,7 @@
-"""Приглашения в организацию/команду: one-time, TTL, преднастроенная роль (раздел 2.3/3.4 ТЗ).
-
-Админ создаёт приглашение на email/телефон. Пользователь входит обычным OTP по этому же
-identifier — на verify приглашение консюмится (см. consume_for_user) и привязывает его к
-орг/команде. Отдельный код/ссылку вводить не нужно.
-"""
+"""Одно приглашение в организацию и команды; применяется целиком на OTP verify."""
 
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
@@ -13,8 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models.enums import InvitationStatus, TeamRole
-from app.models.invitation import Invitation
+from app.core import authz
+from app.models.enums import STAFF_ROLES, GlobalRole, InvitationStatus, TeamRole
+from app.models.invitation import Invitation, InvitationTeam
 from app.models.organization import Organization
 from app.models.team import Team, TeamMembership
 from app.models.user import User
@@ -27,142 +24,192 @@ logger = logging.getLogger(__name__)
 
 
 async def notify_invitee(kind: str, identifier: str, org_name: str, team_name: str | None = None) -> None:
-    """Письмо приглашённому — best-effort, ошибка доставки не отменяет инвайт.
-
-    Приглашение самодостаточно: человек входит обычным OTP по тому же адресу,
-    письмо лишь подсказывает, что пора это сделать. Поэтому лежащий SMTP (или
-    вовсе отсутствующий SMS-канал для телефонных инвайтов) не должен ронять
-    создание приглашения — админ увидит его в списке в любом случае.
-
-    team_name — явно, не команда ли приглашённого (team_name у отправителя может
-    быть другой): без неё текст говорил только «пригласили в организацию»,
-    а в организации может быть несколько команд — неясно, в какую именно.
-    """
+    """Best-effort: ошибка доставки не отменяет приглашение, действующее и без письма."""
     try:
         await notify_service.get_notifier(kind).send_invite(identifier, org_name, team_name)
-    except NotifyError as exc:
-        logger.warning("Не удалось уведомить приглашённого %s: %s", identifier, exc)
+    except NotifyError:
+        logger.warning("Не удалось уведомить приглашённого; приглашение сохранено")
 
 
-async def create_invitation(db: AsyncSession, admin: User, data: InvitationCreateIn) -> Invitation:
-    if admin.org_id is None:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Вы не состоите в организации")
+async def _target_teams(db: AsyncSession, org_id: uuid.UUID, team_ids: list[uuid.UUID]) -> list[Team]:
+    if not team_ids:
+        return []
+    rows = await db.scalars(
+        select(Team).where(Team.id.in_(team_ids), Team.org_id == org_id).with_for_update(read=True)
+    )
+    by_id = {team.id: team for team in rows}
+    if len(by_id) != len(team_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Команда не найдена")
+    return [by_id[team_id] for team_id in team_ids]
 
+
+async def create_invitation(db: AsyncSession, sender: User, data: InvitationCreateIn) -> Invitation:
+    await authz.require_invitation_sender(
+        db, sender, data.team_ids, global_role=data.global_role, team_role=data.team_role
+    )
     kind, value = normalize_identifier(data.identifier)
-
-    team: Team | None = None
-    if data.team_id is not None:
-        team = await db.get(Team, data.team_id)
-        if team is None or team.org_id != admin.org_id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Команда не найдена")
-        if data.team_role is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Для приглашения в команду укажите командную роль",
+    teams = await _target_teams(db, sender.org_id, data.team_ids)
+    existing_user = await _find_user(db, kind, value)
+    if existing_user is not None:
+        await db.refresh(existing_user, with_for_update=True)
+        if existing_user.org_id not in (None, sender.org_id):
+            raise HTTPException(status_code=409, detail="Пользователь состоит в другой организации")
+        await authz.require_invitation_recipient(
+            db,
+            sender,
+            existing_user,
+            team_ids=data.team_ids,
+            global_role=data.global_role,
+            team_role=data.team_role,
+        )
+        if data.team_role is not None:
+            await teams_service.ensure_single_role_category(
+                db, existing_user.id, data.team_role, exclude_team_ids=tuple(data.team_ids)
             )
 
-    existing_user = await _find_user(db, kind, value)
-    if existing_user is not None and existing_user.org_id not in (None, admin.org_id):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="Пользователь состоит в другой организации"
-        )
-    # Аккаунт — либо игрок, либо штаб, не разом (teams_service.ensure_single_role_category):
-    # приглашение существующего игрока тренером в другую команду (и наоборот) —
-    # явная ошибка в выборе роли/идентификатора, проверяем сразу, не на входе.
-    if existing_user is not None and data.team_role is not None:
-        await teams_service.ensure_single_role_category(
-            db, existing_user.id, data.team_role, exclude_team_id=data.team_id
-        )
-
-    # Инвайт one-time: прежние pending на этот identifier в эту орг гасим, оставляя один свежий
-    prior = await db.execute(
-        select(Invitation).where(
-            Invitation.identifier == value,
-            Invitation.org_id == admin.org_id,
-            Invitation.status == InvitationStatus.pending,
-        )
-    )
-    for inv in prior.scalars():
-        inv.status = InvitationStatus.revoked
-
+    # Сериализуем замену даже для ещё не существующего аккаунта: две параллельные
+    # отправки не должны оставлять два pending-приглашения одного адреса в организации.
+    org = await db.scalar(select(Organization).where(Organization.id == sender.org_id).with_for_update())
+    await _revoke_previous(db, value, sender)
     invitation = Invitation(
         identifier=value,
         name=data.name or None,
-        org_id=admin.org_id,
+        org_id=sender.org_id,
         global_role=data.global_role,
-        team_id=data.team_id,
         team_role=data.team_role,
-        invited_by=admin.id,
+        teams=[InvitationTeam(team_id=team.id) for team in teams],
+        invited_by=sender.id,
         expires_at=datetime.now(UTC) + timedelta(days=settings.invite_ttl_days),
     )
     db.add(invitation)
+    org_name = org.name
+    team_names = " / ".join(team.name for team in teams) or None
     await db.commit()
     await db.refresh(invitation)
-
-    org = await db.get(Organization, admin.org_id)
-    await notify_invitee(kind, value, org.name if org else "PlayerPro", team.name if team else None)
+    await notify_invitee(kind, value, org_name, team_names)
     return invitation
 
 
-async def consume_for_user(db: AsyncSession, user: User) -> None:
-    """Применяет свежее pending-приглашение по identifier пользователя (one-time).
-
-    Вызывается из verify_otp в той же транзакции — commit делает вызывающий.
-    """
-    identifiers = [v for v in (user.email, user.phone) if v]
-    if not identifiers:
-        return
-
-    rows = await db.execute(
+async def _revoke_previous(db: AsyncSession, identifier: str, sender: User) -> None:
+    prior = await db.scalars(
         select(Invitation)
         .where(
-            Invitation.identifier.in_(identifiers),
+            Invitation.identifier == identifier,
+            Invitation.org_id == sender.org_id,
             Invitation.status == InvitationStatus.pending,
         )
-        .order_by(Invitation.created_at.desc())
+        .with_for_update()
     )
-    invitation = rows.scalars().first()
+    for invitation in prior:
+        if invitation.expires_at > datetime.now(UTC):
+            try:
+                await authz.require_invitation_sender(
+                    db,
+                    sender,
+                    invitation.team_ids,
+                    global_role=invitation.global_role,
+                    team_role=invitation.team_role,
+                )
+            except HTTPException as exc:
+                if exc.status_code not in (403, 404):
+                    raise
+                raise HTTPException(
+                    status_code=409, detail="Заменить это приглашение может только администратор"
+                ) from exc
+        invitation.status = InvitationStatus.revoked
+
+
+async def _can_consume(db: AsyncSession, user: User, invitation: Invitation) -> bool:
+    if user.org_id not in (None, invitation.org_id):
+        return False
+    sender = await db.get(User, invitation.invited_by, populate_existing=True)
+    if sender is None or sender.org_id != invitation.org_id:
+        return False
+    try:
+        await authz.require_invitation_sender(
+            db,
+            sender,
+            invitation.team_ids,
+            global_role=invitation.global_role,
+            team_role=invitation.team_role,
+        )
+        await authz.require_invitation_recipient(
+            db,
+            sender,
+            user,
+            team_ids=invitation.team_ids,
+            global_role=invitation.global_role,
+            team_role=invitation.team_role,
+        )
+    except HTTPException as exc:
+        if exc.status_code not in (403, 404):
+            raise
+        return False
+    team_ids = invitation.team_ids
+    if not team_ids:
+        return True
+    if invitation.team_role is None:
+        return False
+    if len(team_ids) > 1 and (
+        invitation.global_role != GlobalRole.staff or invitation.team_role not in STAFF_ROLES
+    ):
+        return False
+    try:
+        await _target_teams(db, invitation.org_id, team_ids)
+    except HTTPException as exc:
+        if exc.status_code != status.HTTP_404_NOT_FOUND:
+            raise
+        return False
+    return not await teams_service.has_role_category_conflict(
+        db, user.id, invitation.team_role, exclude_team_ids=tuple(team_ids)
+    )
+
+
+async def consume_for_user(db: AsyncSession, user: User) -> None:
+    """Весь набор либо применяется в транзакции verify_otp, либо остаётся pending."""
+    identifiers = [value for value in (user.email, user.phone) if value]
+    if not identifiers:
+        return
+    # Фиксируем изменения auth до обновления объекта; блокировка пользователя
+    # сериализует одновременные входы с разных устройств и вставки членств.
+    await db.flush()
+    await db.refresh(user, with_for_update=True)
+    invitation = await db.scalar(
+        select(Invitation)
+        .where(Invitation.identifier.in_(identifiers), Invitation.status == InvitationStatus.pending)
+        .order_by(Invitation.created_at.desc(), Invitation.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
     if invitation is None:
         return
-
     now = datetime.now(UTC)
-    expires_at = invitation.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=UTC)
-    if expires_at < now:
+    expires_at = (
+        invitation.expires_at.replace(tzinfo=UTC)
+        if invitation.expires_at.tzinfo is None
+        else invitation.expires_at
+    )
+    if expires_at <= now:
         invitation.status = InvitationStatus.expired
         return
-
-    # Пользователь уже в другой организации — приглашение не применяем (оставляем pending)
-    if user.org_id is not None and user.org_id != invitation.org_id:
+    if not await _can_consume(db, user, invitation):
         return
+    await _apply_invitation(db, user, invitation)
+    invitation.status = InvitationStatus.accepted
+    invitation.accepted_at = now
 
-    # Аккаунт — либо игрок, либо штаб (teams_service.ensure_single_role_category):
-    # если к моменту входа пользователь уже в другой категории в другой команде
-    # (создано приглашение раньше, роль поменялась позже) — не применяем ничего,
-    # приглашение остаётся pending, админ разберётся вручную, как и с чужой орг.
-    if invitation.team_id is not None and await teams_service.has_role_category_conflict(
-        db, user.id, invitation.team_role, exclude_team_id=invitation.team_id
-    ):
-        return
 
+async def _apply_invitation(db: AsyncSession, user: User, invitation: Invitation) -> None:
     user.org_id = invitation.org_id
     user.global_role = invitation.global_role
     if invitation.name and not (user.last_name or user.first_name):
-        # Админ вводит ФИО одной строкой — раскладываем, чтобы онбординг подставил поля
         user.last_name, user.first_name, user.middle_name = users_service.split_full_name(invitation.name)
-
-    if invitation.team_id is not None:
-        existing = await db.get(TeamMembership, (user.id, invitation.team_id))
+    for team_id in invitation.team_ids:
+        existing = await db.get(TeamMembership, (user.id, team_id))
         if existing is None:
-            db.add(
-                TeamMembership(user_id=user.id, team_id=invitation.team_id, team_role=invitation.team_role)
-            )
+            db.add(TeamMembership(user_id=user.id, team_id=team_id, team_role=invitation.team_role))
         else:
             existing.team_role = invitation.team_role
-        if invitation.team_role == TeamRole.athlete:
-            await db.flush()
-            await availability_service.initialize_athlete(db, user)
-
-    invitation.status = InvitationStatus.accepted
-    invitation.accepted_at = now
+    if invitation.team_ids and invitation.team_role == TeamRole.athlete:
+        await db.flush()
+        await availability_service.initialize_athlete(db, user)

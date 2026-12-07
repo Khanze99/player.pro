@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -23,10 +23,31 @@ class Invitation(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     org_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id"), index=True)
     global_role: Mapped[GlobalRole] = mapped_column(String(16), default=GlobalRole.player)
-    team_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("teams.id"), nullable=True)
+
     team_role: Mapped[TeamRole | None] = mapped_column(String(16), nullable=True)
     status: Mapped[InvitationStatus] = mapped_column(String(16), default=InvitationStatus.pending, index=True)
     invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    teams: Mapped[list["InvitationTeam"]] = relationship(
+        lazy="selectin",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="InvitationTeam.team_id",
+    )
+
+    @property
+    def team_ids(self) -> list[uuid.UUID]:
+        return [target.team_id for target in self.teams]
+
+
+class InvitationTeam(Base):
+    """Все команды приглашения; общая роль хранится в Invitation.team_role."""
+
+    __tablename__ = "invitation_teams"
+
+    invitation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("invitations.id", ondelete="CASCADE"), primary_key=True
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teams.id"), primary_key=True, index=True)

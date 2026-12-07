@@ -57,7 +57,7 @@ async def test_invite_consumed_on_verify_attaches_user(client, db):
             "identifier": "athlete@example.com",
             "name": "Иванов Иван Петрович",
             "global_role": "player",
-            "team_id": team["id"],
+            "team_ids": [team["id"]],
             "team_role": "athlete",
         },
         headers=admin["headers"],
@@ -98,7 +98,7 @@ async def test_invite_with_mailto_link_still_consumed(client, db):
         json={
             "identifier": "<mailto:athlete2@example.com?subject=Welcome>",
             "global_role": "player",
-            "team_id": team["id"],
+            "team_ids": [team["id"]],
             "team_role": "athlete",
         },
         headers=admin["headers"],
@@ -127,7 +127,7 @@ async def test_team_role_required_when_team_given(client):
     admin, _org, team = await _make_admin_with_team(client)
     resp = await client.post(
         "/api/v1/organizations/invites",
-        json={"identifier": "y@example.com", "team_id": team["id"]},
+        json={"identifier": "y@example.com", "team_ids": [team["id"]]},
         headers=admin["headers"],
     )
     assert resp.status_code == 422
@@ -140,7 +140,7 @@ async def test_expired_invite_not_consumed(client, db):
         json={
             "identifier": "late@example.com",
             "global_role": "player",
-            "team_id": team["id"],
+            "team_ids": [team["id"]],
             "team_role": "athlete",
         },
         headers=admin["headers"],
@@ -173,7 +173,7 @@ async def test_invite_notifies_invitee(client, caplog, email_channel):
 
 
 async def test_invite_to_team_notifies_with_team_name(client, caplog, email_channel):
-    """Инвайт с team_id — в письме видно и организацию, и команду, не только клуб:
+    """Инвайт с командой — в письме видно и организацию, и команду, не только клуб:
     у организации может быть несколько команд, без имени непонятно, в какую именно."""
     email_channel("log")
     admin, _org, team = await _make_admin_with_team(client)
@@ -183,7 +183,7 @@ async def test_invite_to_team_notifies_with_team_name(client, caplog, email_chan
             json={
                 "identifier": "coach@example.com",
                 "global_role": "staff",
-                "team_id": team["id"],
+                "team_ids": [team["id"]],
                 "team_role": "coach",
             },
             headers=admin["headers"],

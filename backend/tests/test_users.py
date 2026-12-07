@@ -75,7 +75,7 @@ async def test_roster_shows_last_name_first(client):
             "identifier": "athlete@example.com",
             "name": "Абросимов Илья",
             "global_role": "player",
-            "team_id": team.json()["id"],
+            "team_ids": [team.json()["id"]],
             "team_role": "athlete",
         },
         headers=admin["headers"],

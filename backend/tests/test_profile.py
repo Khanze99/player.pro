@@ -65,7 +65,7 @@ async def test_me_lists_team_roles(client, db):
             "identifier": "doc@example.com",
             "name": "Врачёв Пётр",
             "global_role": "staff",
-            "team_id": team_id,
+            "team_ids": [team_id],
             "team_role": "medic",
         },
         headers=admin["headers"],

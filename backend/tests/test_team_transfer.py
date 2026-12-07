@@ -27,7 +27,12 @@ async def _create_team(client, admin: dict, name: str) -> str:
 async def _invite_and_register(client, admin: dict, identifier: str, team_id: str, team_role: str) -> dict:
     resp = await client.post(
         "/api/v1/organizations/invites",
-        json={"identifier": identifier, "global_role": "player", "team_id": team_id, "team_role": team_role},
+        json={
+            "identifier": identifier,
+            "global_role": "player" if team_role == "athlete" else "staff",
+            "team_ids": [team_id],
+            "team_role": team_role,
+        },
         headers=admin["headers"],
     )
     assert resp.status_code == 201, resp.text

@@ -114,7 +114,7 @@ async def test_coaches_edit_plan_medic_and_athletes_only_read(client, team, exer
         json={
             "identifier": "head@org.com",
             "global_role": "staff",
-            "team_id": org["team_id"],
+            "team_ids": [org["team_id"]],
             "team_role": "head_coach",
         },
         headers=org["admin"]["headers"],

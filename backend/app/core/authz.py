@@ -81,6 +81,70 @@ async def require_org_admin(user: User) -> None:
         raise _forbidden("Требуется роль администратора организации")
 
 
+async def require_invitation_sender(
+    db: AsyncSession,
+    sender: User,
+    team_ids: list[uuid.UUID],
+    *,
+    global_role: GlobalRole,
+    team_role: TeamRole | None,
+) -> None:
+    """Тренеры набирают игроков/штаб только в свои команды своей организации."""
+    if is_org_admin(sender):
+        return
+    if (
+        sender.org_id is None
+        or sender.global_role != GlobalRole.staff
+        or not team_ids
+        or (global_role, team_role)
+        not in {
+            (GlobalRole.player, TeamRole.athlete),
+            (GlobalRole.staff, TeamRole.coach),
+            (GlobalRole.staff, TeamRole.medic),
+        }
+    ):
+        raise _forbidden("Приглашения доступны администратору и тренерам своих команд")
+    managed_ids = set(
+        await db.scalars(
+            select(TeamMembership.team_id)
+            .join(Team, Team.id == TeamMembership.team_id)
+            .where(
+                TeamMembership.user_id == sender.id,
+                TeamMembership.team_role.in_(COACH_ROLES),
+                TeamMembership.team_id.in_(team_ids),
+                Team.org_id == sender.org_id,
+            )
+        )
+    )
+    if set(team_ids) != managed_ids:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Команда не найдена")
+
+
+async def require_invitation_recipient(
+    db: AsyncSession,
+    sender: User,
+    recipient: User,
+    *,
+    team_ids: list[uuid.UUID],
+    global_role: GlobalRole,
+    team_role: TeamRole | None,
+) -> None:
+    """Инвайт от тренера не служит обходом назначения/снятия ролей."""
+    if is_org_admin(sender):
+        return
+    if recipient.global_role == GlobalRole.admin or (
+        recipient.org_id is not None and recipient.global_role != global_role
+    ):
+        raise _forbidden("Изменять существующие роли может только администратор")
+    roles = await db.scalars(
+        select(TeamMembership.team_role).where(
+            TeamMembership.user_id == recipient.id, TeamMembership.team_id.in_(team_ids)
+        )
+    )
+    if any(role != team_role for role in roles):
+        raise _forbidden("Изменять существующие роли может только администратор")
+
+
 async def require_org_admin_for_teams(db: AsyncSession, user: User, *team_ids: uuid.UUID) -> list[Team]:
     """Admin организации, и каждая из команд — его собственной организации.
 

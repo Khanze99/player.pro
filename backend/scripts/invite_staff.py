@@ -66,7 +66,7 @@ async def invite(org_name: str, team_name: str, email: str, role: TeamRole) -> N
         data = InvitationCreateIn(
             identifier=email,
             global_role=GLOBAL_ROLE_FOR[role],
-            team_id=team.id,
+            team_ids=[team.id],
             team_role=role,
         )
         try:

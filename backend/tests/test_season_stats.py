@@ -312,7 +312,7 @@ async def _add_athlete(client, org, n: int):
         json={
             "identifier": f"a{n}@org.com",
             "global_role": "player",
-            "team_id": org["team_id"],
+            "team_ids": [org["team_id"]],
             "team_role": "athlete",
         },
         headers=org["admin"]["headers"],
