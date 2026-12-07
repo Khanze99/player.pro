@@ -402,8 +402,8 @@ export interface InvitePayload {
   identifier: string;
   name?: string | null;
   global_role: GlobalRole;
-  team_id?: string | null;
   team_role?: TeamRole | null;
+  team_ids: string[];
 }
 
 export interface Invitation {
@@ -411,7 +411,7 @@ export interface Invitation {
   identifier: string;
   name: string | null;
   global_role: GlobalRole;
-  team_id: string | null;
+  team_ids: string[];
   team_role: TeamRole | null;
   status: string;
   expires_at: string;

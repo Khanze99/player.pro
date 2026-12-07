@@ -1,4 +1,4 @@
-// Приглашение в клуб (ТЗ 2.3/3.4): админ отправляет инвайт на телефон/почту
+// Приглашение в клуб: админ или тренер отправляет инвайт на телефон/почту
 // с преднастроенной ролью. Человек входит обычным OTP — инвайт применяется сам.
 
 import { useRouter } from 'expo-router';
@@ -16,8 +16,8 @@ import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/api/client';
 import { useBranding } from '@/api/branding';
-import { useCreateInvite, useMyTeams } from '@/api/hooks';
-import type { GlobalRole, TeamRole } from '@/api/types';
+import { useCreateInvite, useMe, useMyTeams } from '@/api/hooks';
+import { invitationPayload, invitationRoles, invitationTeams, invitationTeamSelection, type InviteRole } from '@/api/invitations';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { CloseIcon } from '@/components/Icons';
@@ -27,17 +27,6 @@ import { useToast } from '@/components/Toast';
 import { MicroLabel, ScreenTitle } from '@/components/Typography';
 import { spacing, type Theme, useStyles, useTheme } from '@/theme';
 
-type InviteRole = 'player' | 'head_coach' | 'coach' | 'medic' | 'admin';
-
-const ROLES: readonly InviteRole[] = ['player', 'head_coach', 'coach', 'medic', 'admin'];
-
-const ROLE_MAP: Record<InviteRole, { global_role: GlobalRole; team_role: TeamRole | null }> = {
-  player: { global_role: 'player', team_role: 'athlete' },
-  head_coach: { global_role: 'staff', team_role: 'head_coach' },
-  coach: { global_role: 'staff', team_role: 'coach' },
-  medic: { global_role: 'staff', team_role: 'medic' },
-  admin: { global_role: 'admin', team_role: null },
-};
 
 export default function Invite() {
   const th = useTheme();
@@ -46,31 +35,32 @@ export default function Invite() {
   const router = useRouter();
   const toast = useToast((s) => s.show);
   const branding = useBranding();
-  const teams = useMyTeams();
+  const me = useMe();
+  const roles = invitationRoles(me.data);
+  const canInvite = roles.length > 0;
+  const teams = useMyTeams(canInvite);
   const createInvite = useCreateInvite();
 
   const [identifier, setIdentifier] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<InviteRole>('player');
-  const [teamId, setTeamId] = useState<string | null>(null);
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const needsTeam = role !== 'admin';
-  const activeTeamId = teamId ?? teams.data?.[0]?.id ?? null;
-  const noTeams = needsTeam && teams.data != null && teams.data.length === 0;
-  const canSend = identifier.trim().length >= 3 && (!needsTeam || activeTeamId != null);
+  const isStaff = role !== 'player' && role !== 'admin';
+  const orgTeams = invitationTeams(me.data, teams.data ?? []);
+  const activeTeamIds = invitationTeamSelection(role, selectedTeamIds, orgTeams.map((team) => team.id));
+  const noTeams = needsTeam && teams.isSuccess && orgTeams.length === 0;
+  const canSend = canInvite && roles.includes(role) && !me.isError && identifier.trim().length >= 3
+    && !createInvite.isPending
+    && (!needsTeam || (teams.isSuccess && activeTeamIds.length > 0 && activeTeamIds.length <= 100));
 
   const submit = () => {
     setError(null);
-    const { global_role, team_role } = ROLE_MAP[role];
+    if (!canSend) return;
     createInvite.mutate(
-      {
-        identifier: identifier.trim(),
-        name: name.trim() || null,
-        global_role,
-        team_id: needsTeam ? activeTeamId : null,
-        team_role: needsTeam ? team_role : null,
-      },
+      invitationPayload(role, activeTeamIds, { identifier, name }),
       {
         onSuccess: () => {
           toast(t('invite.sent'));
@@ -81,6 +71,20 @@ export default function Invite() {
       },
     );
   };
+
+  if (me.isPending || me.isError || !canInvite) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <View style={styles.content}>
+          <Text style={styles.orgHint}>
+            {me.isPending ? t('invite.loading') : me.isError ? t('common.retry') : t('invite.forbidden')}
+          </Text>
+          {me.isError ? <Button title={t('common.retry')} onPress={() => void me.refetch()} /> : null}
+          <Button title={t('common.cancel')} onPress={() => router.back()} />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -123,34 +127,65 @@ export default function Invite() {
           <View style={styles.section}>
             <MicroLabel>{t('invite.roleLabel')}</MicroLabel>
             <OptionChips
-              options={ROLES}
+              options={roles}
               value={role}
-              onSelect={(v) => v && setRole(v)}
+              onSelect={(v) => {
+                if (!v || !roles.includes(v)) return;
+                if (v === 'player' && selectedTeamIds !== null) setSelectedTeamIds(selectedTeamIds.slice(0, 1));
+                setRole(v);
+              }}
               labelFor={(v) => t(`invite.roles.${v}`)}
             />
           </View>
 
-          {needsTeam && (teams.data?.length ?? 0) > 1 ? (
+          {isStaff && orgTeams.length > 0 ? (
+            <View style={styles.section}>
+              <MicroLabel>{t('invite.teamsLabel', { count: activeTeamIds.length })}</MicroLabel>
+              <Text style={styles.hint}>{t('invite.teamsHint')}</Text>
+              {orgTeams.map((team) => {
+                const selected = activeTeamIds.includes(team.id);
+                return (
+                  <Pressable
+                    key={team.id}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={team.name}
+                    style={[styles.teamOption, selected && styles.teamOptionSelected]}
+                    onPress={() => setSelectedTeamIds(selected
+                      ? activeTeamIds.filter((id) => id !== team.id)
+                      : [...activeTeamIds, team.id])}
+                  >
+                    <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
+                      <Text style={styles.checkmark}>{selected ? '✓' : ''}</Text>
+                    </View>
+                    <Text style={styles.teamName}>{team.name}</Text>
+                  </Pressable>
+                );
+              })}
+              {activeTeamIds.length === 0 ? <Text style={styles.error}>{t('invite.selectTeam')}</Text> : null}
+              {activeTeamIds.length > 100 ? <Text style={styles.error}>{t('invite.tooManyTeams')}</Text> : null}
+            </View>
+          ) : null}
+          {role === 'player' && orgTeams.length > 0 ? (
             <View style={styles.section}>
               <MicroLabel>{t('invite.teamLabel')}</MicroLabel>
               <OptionChips
-                options={teams.data?.map((team) => team.id) ?? []}
-                value={activeTeamId}
-                onSelect={(v) => v && setTeamId(v)}
-                labelFor={(id) => teams.data?.find((team) => team.id === id)?.name ?? ''}
+                options={orgTeams.map((team) => team.id)}
+                value={activeTeamIds[0] ?? null}
+                onSelect={(v) => v && setSelectedTeamIds([v])}
+                labelFor={(id) => orgTeams.find((team) => team.id === id)?.name ?? ''}
               />
             </View>
           ) : null}
-          {/* Ровно одна команда — показываем явно, а не молчим: иначе непонятно,
-              в какую именно команду организации уходит приглашение. */}
-          {needsTeam && teams.data?.length === 1 ? (
+          {needsTeam && teams.isPending ? <Text style={styles.hint}>{t('invite.loading')}</Text> : null}
+          {needsTeam && teams.isError ? (
             <View style={styles.section}>
-              <MicroLabel>{t('invite.teamLabel')}</MicroLabel>
-              <Text style={styles.singleTeam}>{teams.data[0].name}</Text>
+              <Text style={styles.error}>{t('invite.teamsError')}</Text>
+              <Button title={t('common.retry')} onPress={() => void teams.refetch()} />
             </View>
           ) : null}
 
-          {noTeams ? <Text style={styles.error}>{t('invite.noTeams')}</Text> : null}
+          {noTeams ? <Text style={styles.error}>{t(me.data?.global_role === 'admin' ? 'invite.noTeams' : 'invite.noManagedTeams')}</Text> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </ScrollView>
         <View style={styles.footer}>
@@ -177,7 +212,13 @@ const makeStyles = (th: Theme) => StyleSheet.create({
   },
   close: { padding: spacing.xs },
   orgHint: { fontFamily: th.font.medium, fontSize: 14, color: th.textMuted, marginTop: -spacing.s },
-  singleTeam: { fontFamily: th.font.semibold, fontSize: 15, color: th.text },
+  hint: { fontFamily: th.font.regular, fontSize: 13, lineHeight: 19, color: th.textMuted },
+  teamOption: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m, borderRadius: th.radius.control, borderWidth: 1, borderColor: th.border, backgroundColor: th.surface, minHeight: 52 },
+  teamOptionSelected: { borderColor: th.brandOn, backgroundColor: th.surface2 },
+  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, borderColor: th.borderBright, alignItems: 'center', justifyContent: 'center' },
+  checkboxSelected: { backgroundColor: th.brand, borderColor: th.brandOn },
+  checkmark: { color: th.onBrand, fontSize: 17, fontFamily: th.font.bold },
+  teamName: { flex: 1, fontFamily: th.font.semibold, fontSize: 15, color: th.text },
   section: { gap: spacing.s },
   error: { fontFamily: th.font.medium, fontSize: 13, color: th.risk },
   footer: { padding: spacing.screen },

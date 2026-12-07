@@ -68,7 +68,7 @@ export const useMyTeams = (enabled = true) =>
   useQuery({
     queryKey: ['teams'],
     enabled,
-    queryFn: () => api<{ id: string; name: string; short_name?: string | null }[]>('/teams'),
+    queryFn: () => api<{ id: string; org_id: string; name: string; short_name?: string | null }[]>('/teams'),
   });
 
 export const useMetrics = (days = 28) =>

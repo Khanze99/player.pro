@@ -1,6 +1,6 @@
 // Профиль (дизайн-ТЗ 5.6 + docs/plan-profile.md): фото, ФИО, контакты и роль
 // на чтение, антропометрия и дата рождения на редактирование, язык, смена PIN,
-// выход. Приглашение в клуб — админское действие, живёт здесь же.
+// выход. Приглашение в клуб доступно админу и тренерам своих команд.
 
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -22,6 +22,7 @@ import {
   useUpsertProfile,
 } from '@/api/hooks';
 import type { AthleteProfile, Sex } from '@/api/types';
+import { invitationTeams } from '@/api/invitations';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { getRefreshToken, session } from '@/auth/session';
 import { TeamBadge } from '@/components/TeamBadge';
@@ -133,7 +134,6 @@ export default function Profile() {
     }
   }
 
-  const isAdmin = me.data?.global_role === 'admin';
   // Антропометрия и настройки дополнительных данных — в профиле игрока.
   const isPlayer = me.data?.global_role === 'player';
   // Личный режим (org_id нет) — команд не бывает, пункт «Команда» для него не нужен,
@@ -147,6 +147,9 @@ export default function Profile() {
   // docs/plan-team-selector.md): рядовой coach должен мочь переключаться так же,
   // как admin, не только он.
   const teams = useMyTeams(isStaff);
+  const canInvite = !me.isError && me.data?.org_id != null && (
+    me.data.global_role === 'admin' || invitationTeams(me.data, teams.data ?? []).length > 0
+  );
   const activeTeamId = activeTeamStore((s) => s.activeTeamId);
   const activeTeamName = teams.data?.find((team) => team.id === activeTeamId)?.name ?? teams.data?.[0]?.name;
 
@@ -422,7 +425,7 @@ export default function Profile() {
         </View>
 
         <View style={styles.rows}>
-          {isAdmin ? (
+          {canInvite ? (
             <Pressable style={styles.row} accessibilityRole="button" onPress={() => router.push('/invite')}>
               <Text style={styles.rowText}>{t('profile.invite')}</Text>
               <ChevronIcon color={th.textMuted} />
