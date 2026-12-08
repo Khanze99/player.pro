@@ -23,6 +23,7 @@ import {
 } from '@/api/hooks';
 import type { AthleteProfile, Sex } from '@/api/types';
 import { invitationTeams } from '@/api/invitations';
+import { useIncomingInvitations } from '@/api/incomingInvitations';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { getRefreshToken, session } from '@/auth/session';
 import { TeamBadge } from '@/components/TeamBadge';
@@ -92,6 +93,7 @@ export default function Profile() {
   const router = useRouter();
   const toast = useToast((s) => s.show);
   const me = useMe();
+  const invitations = useIncomingInvitations();
   const profile = useMyProfile();
   const features = useFeatures();
   const updateMe = useUpdateMe();
@@ -425,6 +427,12 @@ export default function Profile() {
         </View>
 
         <View style={styles.rows}>
+          <Pressable style={styles.row} accessibilityRole="button" onPress={() => router.push('/invitations')}>
+            <Text style={styles.rowText}>
+              {t('incomingInvites.title')}{invitations.data?.total ? ` · ${invitations.data.total}` : ''}
+            </Text>
+            <ChevronIcon color={th.textMuted} />
+          </Pressable>
           {canInvite ? (
             <Pressable style={styles.row} accessibilityRole="button" onPress={() => router.push('/invite')}>
               <Text style={styles.rowText}>{t('profile.invite')}</Text>

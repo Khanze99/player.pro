@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useTranslation } from 'react-i18next';
 
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from '@/api/hooks';
+import { useIncomingInvitations } from '@/api/incomingInvitations';
 import type { AppNotification } from '@/api/types';
 import { BellIcon, CloseIcon } from '@/components/Icons';
 import { RefreshableScroll } from '@/components/PullToRefresh';
@@ -45,6 +46,8 @@ function targetOf(n: AppNotification): Href | null {
       return '/wellness';
     case 'availability_changed':
       return '/(tabs)/profile';
+    case 'team_invitation':
+      return '/invitations';
     default:
       return null;
   }
@@ -65,6 +68,7 @@ export default function Notifications() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const feed = useNotifications();
+  const invitations = useIncomingInvitations();
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
   const [refreshing, setRefreshing] = useState(false);
@@ -74,8 +78,8 @@ export default function Notifications() {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    void feed.refetch().finally(() => setRefreshing(false));
-  }, [feed]);
+    void Promise.all([feed.refetch(), invitations.refetch()]).finally(() => setRefreshing(false));
+  }, [feed, invitations]);
 
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleString(i18n.language, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' });
@@ -97,6 +101,15 @@ export default function Notifications() {
       case 'event_cancelled':
       case 'rpe_reminder':
         return { title: t(`notifications.type.${n.type}`, { event: eventName }), body: when };
+      case 'team_invitation':
+        return {
+          title: t('notifications.type.team_invitation', { organization: n.invitation?.organization_name ?? '' }),
+          body: [
+            n.invitation?.team_names.join(' · '),
+            n.invitation && n.invitation.status !== 'pending'
+              ? t(`notifications.invitationStatus.${n.invitation.status}`) : undefined,
+          ].filter(Boolean).join(' · ') || undefined,
+        };
       case 'availability_changed':
         return {
           title: t('notifications.type.availability_changed'),
@@ -135,6 +148,13 @@ export default function Notifications() {
           </Pressable>
         </View>
       </View>
+
+      {(invitations.data?.total ?? 0) > 0 ? (
+        <Pressable onPress={() => router.push('/invitations')} accessibilityRole="button" style={styles.invitationCard}>
+          <Text style={styles.emptyTitle}>{t('incomingInvites.summary', { count: invitations.data?.total })}</Text>
+          <Text style={styles.rowBody}>{t('incomingInvites.summaryHint')}</Text>
+        </Pressable>
+      ) : null}
 
       {feed.isLoading ? (
         <View style={styles.center}>
@@ -227,6 +247,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     paddingTop: spacing.screen,
     paddingBottom: spacing.m,
   },
+  invitationCard: { marginHorizontal: spacing.screen, marginBottom: spacing.m, padding: spacing.l, gap: spacing.s, backgroundColor: th.surface, borderRadius: th.radius.card, borderWidth: 1, borderColor: th.brandOn },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.l },
   readAll: { fontFamily: th.font.semibold, fontSize: 13, color: th.brandOn },
   content: { paddingHorizontal: spacing.screen, paddingBottom: 40, gap: spacing.l },

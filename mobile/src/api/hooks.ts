@@ -553,6 +553,7 @@ export const useUnreadCount = (enabled = true) =>
 export const useNotifications = () =>
   useInfiniteQuery({
     queryKey: ['notifications', 'feed'],
+    refetchInterval: 30_000,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       api<NotificationPage>(

@@ -156,6 +156,7 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
           <Stack.Screen name="wellness" options={{ presentation: 'modal' }} />
           <Stack.Screen name="rpe" options={{ presentation: 'modal' }} />
           <Stack.Screen name="invite" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="invitations" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event-create" options={{ presentation: 'modal' }} />
           <Stack.Screen name="event/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="food-add" options={{ presentation: 'modal' }} />

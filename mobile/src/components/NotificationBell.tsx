@@ -8,6 +8,7 @@ import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useUnreadCount } from '@/api/hooks';
+import { useIncomingInvitations } from '@/api/incomingInvitations';
 import { BellIcon } from '@/components/Icons';
 import { type Theme, useStyles, useTheme } from '@/theme';
 
@@ -18,14 +19,19 @@ export function NotificationBell() {
   const router = useRouter();
   const unread = useUnreadCount();
   const { refetch } = unread;
+  const invitations = useIncomingInvitations();
+  const refetchInvitations = invitations.refetch;
 
   // В React Native «фокус окна» сам не приходит: возврат из фона ловим вручную.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refetch();
+      if (state === 'active') {
+        void refetch();
+        void refetchInvitations();
+      }
     });
     return () => sub.remove();
-  }, [refetch]);
+  }, [refetch, refetchInvitations]);
 
   const count = unread.data?.count ?? 0;
   const label = count > 0 ? t('notifications.bellUnread', { count }) : t('notifications.title');
