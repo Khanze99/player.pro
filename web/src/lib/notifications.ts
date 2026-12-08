@@ -17,6 +17,10 @@ const availabilityLabel: Record<string, string> = {
   unavailable: "Недоступен",
 };
 
+const invitationStatusLabel: Record<string, string> = {
+  accepted: "Принято", declined: "Отклонено", revoked: "Отозвано", expired: "Срок истёк",
+};
+
 function fmtEvent(iso: string): string {
   return new Date(iso).toLocaleString("ru-RU", {
     weekday: "short",
@@ -53,6 +57,16 @@ export function notificationText(n: AppNotification): { title: string; body?: st
       return { title: `Оцени нагрузку: ${event}`, body: when };
     case "wellness_reminder":
       return { title: "Заполни самочувствие за сегодня" };
+    case "team_invitation":
+      return {
+        title: `Приглашение в «${n.invitation?.organization_name ?? "организацию"}»`,
+        body: [
+          n.invitation?.team_names.join(" · "),
+          n.invitation?.status === "pending"
+            ? "Откройте PlayerPro → Профиль → Приглашения"
+            : n.invitation ? invitationStatusLabel[n.invitation.status] : undefined,
+        ].filter(Boolean).join(" · "),
+      };
     case "availability_changed":
       return {
         title: "Изменён твой статус доступности",

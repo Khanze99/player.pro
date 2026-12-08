@@ -447,7 +447,8 @@ export type NotificationType =
   | "event_cancelled"
   | "rpe_reminder"
   | "wellness_reminder"
-  | "availability_changed";
+  | "availability_changed"
+  | "team_invitation";
 
 export interface AppNotification {
   id: string;
@@ -459,6 +460,12 @@ export interface AppNotification {
   event: { id: string | null; type: string; title: string | null; planned_start: string } | null;
   reasons: string[];
   status: AvailabilityStatus | null;
+  invitation?: {
+    id: string;
+    organization_name: string;
+    team_names: string[];
+    status: "pending" | "accepted" | "declined" | "revoked" | "expired";
+  } | null;
 }
 
 export interface NotificationPage {
