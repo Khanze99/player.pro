@@ -35,6 +35,14 @@ x-backend-env: &backend-env
   # код для перечисленных email @player-pro.ru, без отправки. Пусто = выключено.
   REVIEW_LOGIN_IDENTIFIERS: ${REVIEW_LOGIN_IDENTIFIERS:-}
   REVIEW_OTP_CODE: ${REVIEW_OTP_CODE:-}
+  # Заявки лендинга: пустые настройки не мешают сохранению; Telegram включается вручную.
+  PUBLIC_REQUESTS_PER_HOUR: ${PUBLIC_REQUESTS_PER_HOUR:-20}
+  PUBLIC_TRUSTED_PROXY_CIDRS: ${PUBLIC_TRUSTED_PROXY_CIDRS:-}
+
+  LEAD_TELEGRAM_BOT_TOKEN: ${LEAD_TELEGRAM_BOT_TOKEN:-}
+  LEAD_TELEGRAM_CHAT_ID: ${LEAD_TELEGRAM_CHAT_ID:-}
+  LEAD_NOTIFY_EMAIL: ${LEAD_NOTIFY_EMAIL:-}
+
   SMTP_HOST: ${SMTP_HOST:-}
   SMTP_PORT: ${SMTP_PORT:-587}
   SMTP_USER: ${SMTP_USER:-}
@@ -92,6 +100,7 @@ services:
     image: playerpro-backend
     environment: *backend-env
     volumes:
+
       # Гербы организаций: пересобираются вместе с образом, поэтому живут в томе,
       # иначе исчезают при первом же релизе (docs/plan-org-branding.md)
       - branding_data:/app/static/branding
