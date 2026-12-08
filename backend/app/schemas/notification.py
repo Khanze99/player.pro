@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models.enums import EventType, NotificationType
+from app.models.enums import EventType, InvitationStatus, NotificationType
 
 
 class NotificationAthleteOut(BaseModel):
@@ -19,6 +19,13 @@ class NotificationEventOut(BaseModel):
     planned_start: datetime
 
 
+class NotificationInvitationOut(BaseModel):
+    id: uuid.UUID
+    organization_name: str
+    team_names: list[str]
+    status: InvitationStatus
+
+
 class NotificationOut(BaseModel):
     id: uuid.UUID
     type: NotificationType
@@ -31,6 +38,7 @@ class NotificationOut(BaseModel):
     reasons: list[str] = []
     # availability_changed: новый статус доступности.
     status: str | None = None
+    invitation: NotificationInvitationOut | None = None
 
 
 class NotificationPageOut(BaseModel):

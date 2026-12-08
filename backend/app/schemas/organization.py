@@ -47,6 +47,29 @@ class InvitationCreateIn(BaseModel):
         return self
 
 
+class InvitationLabelOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class IncomingInvitationOut(BaseModel):
+    id: uuid.UUID
+    organization: InvitationLabelOut
+    invited_by: InvitationLabelOut
+    global_role: GlobalRole
+    team_role: TeamRole | None
+    teams: list[InvitationLabelOut]
+    expires_at: datetime
+    can_accept: bool
+
+
+class IncomingInvitationPageOut(BaseModel):
+    items: list[IncomingInvitationOut]
+    total: int
+    page: int
+    size: int
+
+
 class InvitationOut(BaseModel):
     model_config = {"from_attributes": True}
 

@@ -31,11 +31,13 @@ from app.models.enums import (
     STAFF_ROLES,
     AttendanceStatus,
     AvailabilityStatus,
+    InvitationStatus,
     NotificationType,
     TeamRole,
     UserStatus,
 )
 from app.models.event import Attendance, Event
+from app.models.invitation import Invitation
 from app.models.metric import DailyMetric
 from app.models.notification import Notification
 from app.models.organization import Organization
@@ -46,6 +48,7 @@ from app.models.wellness import WellnessEntry
 from app.schemas.notification import (
     NotificationAthleteOut,
     NotificationEventOut,
+    NotificationInvitationOut,
     NotificationOut,
     NotificationPageOut,
 )
@@ -100,6 +103,48 @@ async def _insert(db: AsyncSession, rows: list[_Row]) -> None:
     )
     # Только тип и количество: payload и получатели в лог не идут.
     logger.info("notifications: +%d %s", len(rows), rows[0].type.value)
+
+
+async def notify_invitation(
+    db: AsyncSession, invitation: Invitation, org_name: str, team_names: list[str]
+) -> None:
+    if invitation.recipient_user_id is None:
+        return
+    await _insert(
+        db,
+        [
+            _Row(
+                user_id=invitation.recipient_user_id,
+                type=NotificationType.team_invitation,
+                payload={
+                    "invitation_id": str(invitation.id),
+                    "organization_name": org_name,
+                    "team_names": team_names,
+                    "invitation_status": InvitationStatus.pending.value,
+                    "expires_at": invitation.expires_at.isoformat(),
+                },
+                # team_id остаётся NULL: членства до принятия ещё нет.
+                dedup_key=f"invitation:{invitation.id}",
+            )
+        ],
+    )
+
+
+async def finish_invitation_notification(
+    db: AsyncSession, invitation_id: uuid.UUID, invitation_status: InvitationStatus
+) -> None:
+    await db.execute(
+        update(Notification)
+        .where(
+            Notification.type == NotificationType.team_invitation,
+            Notification.dedup_key == f"invitation:{invitation_id}",
+        )
+        .values(
+            read_at=func.coalesce(Notification.read_at, func.now()),
+            payload=Notification.payload.op("||")({"invitation_status": invitation_status.value}),
+        )
+        .execution_options(synchronize_session=False)
+    )
 
 
 # ------------------------------------------------------------------ получатели
@@ -509,6 +554,23 @@ def _decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         ) from exc
 
 
+def _invitation_out(n: Notification) -> NotificationInvitationOut | None:
+    if n.type != NotificationType.team_invitation:
+        return None
+    payload = n.payload
+    invitation_status = InvitationStatus(payload["invitation_status"])
+    if invitation_status == InvitationStatus.pending and datetime.fromisoformat(
+        payload["expires_at"]
+    ) <= datetime.now(UTC):
+        invitation_status = InvitationStatus.expired
+    return NotificationInvitationOut(
+        id=payload["invitation_id"],
+        organization_name=payload["organization_name"],
+        team_names=payload["team_names"],
+        status=invitation_status,
+    )
+
+
 def _to_out(n: Notification, athlete: User | None, event: Event | None) -> NotificationOut:
     payload = n.payload or {}
     event_out: NotificationEventOut | None = None
@@ -538,6 +600,7 @@ def _to_out(n: Notification, athlete: User | None, event: Event | None) -> Notif
         event=event_out,
         reasons=payload.get("reasons", []),
         status=payload.get("status"),
+        invitation=_invitation_out(n),
     )
 
 

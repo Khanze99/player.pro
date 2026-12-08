@@ -198,6 +198,10 @@ async def test_coach_can_add_existing_staff_without_changing_other_memberships(c
     )
     assert response.status_code == 201, response.text
     recipient = await register_user(client, "invitee@example.com", device_id="another-device")
+    accepted = await client.post(
+        f"/api/v1/organizations/invites/{response.json()['id']}/accept", headers=recipient["headers"]
+    )
+    assert accepted.status_code == 200, accepted.text
     me = (await client.get("/api/v1/auth/me", headers=recipient["headers"])).json()
     assert {t["team_id"]: t["team_role"] for t in me["teams"]} == dict.fromkeys(teams, "coach")
 
@@ -210,12 +214,16 @@ async def test_head_coach_can_invite_existing_personal_account(client, db):
     )
     assert response.status_code == 201
     recipient = await register_user(client, "invitee@example.com", device_id="another-device")
+    accepted = await client.post(
+        f"/api/v1/organizations/invites/{response.json()['id']}/accept", headers=recipient["headers"]
+    )
+    assert accepted.status_code == 200, accepted.text
     me = (await client.get("/api/v1/auth/me", headers=recipient["headers"])).json()
     assert me["org_id"] == org["id"] and me["global_role"] == "staff"
 
 
 @pytest.mark.parametrize("change", ["sender_lost_role", "recipient_promoted"])
-async def test_permissions_rechecked_at_otp_without_breaking_login(client, db, change):
+async def test_permissions_rechecked_at_accept_without_breaking_login(client, db, change):
     _admin, head, org, teams = await _setup(client, db)
     recipient = await register_user(client, "invitee@example.com")
     response = await client.post(
@@ -231,6 +239,10 @@ async def test_permissions_rechecked_at_otp_without_breaking_login(client, db, c
         user.global_role = "admin"
     await db.commit()
     recipient = await register_user(client, "invitee@example.com", device_id="retry-device")
+    accepted = await client.post(
+        f"/api/v1/organizations/invites/{response.json()['id']}/accept", headers=recipient["headers"]
+    )
+    assert accepted.status_code == 409
     me = (await client.get("/api/v1/auth/me", headers=recipient["headers"])).json()
     assert me["teams"] == []
     assert me["global_role"] == ("admin" if change == "recipient_promoted" else "player")

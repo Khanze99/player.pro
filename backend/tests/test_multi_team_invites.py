@@ -148,7 +148,10 @@ async def test_staff_invite_preserves_other_memberships(client, db):
         "/api/v1/organizations/invites", json=_payload(team_ids), headers=admin["headers"]
     )
     assert response.status_code == 201
-    await register_user(client, "staff@example.com", device_id="second-device")
+    accepted = await client.post(
+        f"/api/v1/organizations/invites/{response.json()['id']}/accept", headers=staff["headers"]
+    )
+    assert accepted.status_code == 200, accepted.text
     assert await _memberships(db, staff["user_id"]) == {
         **dict.fromkeys(team_ids, "medic"),
         third.json()["id"]: "coach",
@@ -156,7 +159,7 @@ async def test_staff_invite_preserves_other_memberships(client, db):
 
 
 @pytest.mark.parametrize("case", ["moved_team", "category", "other_org", "expired", "revoked"])
-async def test_conflict_at_login_applies_no_part_of_invitation(client, db, case):
+async def test_conflict_at_accept_applies_no_part_of_invitation(client, db, case):
     admin, org, team_ids = await _setup(client)
     staff = await register_user(client, "staff@example.com")
     response = await client.post(
@@ -185,7 +188,10 @@ async def test_conflict_at_login_applies_no_part_of_invitation(client, db, case)
     else:
         invitation.status = InvitationStatus.revoked
     await db.commit()
-    await register_user(client, "staff@example.com", device_id="retry-device")
+    accepted = await client.post(
+        f"/api/v1/organizations/invites/{response.json()['id']}/accept", headers=staff["headers"]
+    )
+    assert accepted.status_code == (410 if case == "expired" else 409)
     await db.refresh(invitation)
     memberships = await _memberships(db, staff["user_id"])
     assert not set(team_ids) & memberships.keys()
@@ -224,13 +230,14 @@ async def test_non_admin_cannot_create_multi_team_invite(client):
 async def test_parallel_consumption_does_not_duplicate_memberships(client, db):
     admin, _org, team_ids = await _setup(client)
     staff = await register_user(client, "staff@example.com")
-    await client.post("/api/v1/organizations/invites", json=_payload(team_ids), headers=admin["headers"])
+    response = await client.post(
+        "/api/v1/organizations/invites", json=_payload(team_ids), headers=admin["headers"]
+    )
 
     async def consume():
         async with AsyncSessionLocal() as session:
             user = await session.get(User, uuid.UUID(staff["user_id"]))
-            await invitations_service.consume_for_user(session, user)
-            await session.commit()
+            await invitations_service.accept_invitation(session, user, uuid.UUID(response.json()["id"]))
 
     await asyncio.wait_for(asyncio.gather(consume(), consume()), timeout=10)
     assert await _memberships(db, staff["user_id"]) == dict.fromkeys(team_ids, "medic")

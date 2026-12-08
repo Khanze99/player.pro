@@ -1,22 +1,34 @@
-"""Одно приглашение в организацию и команды; применяется целиком на OTP verify."""
+"""Одно приглашение: первый OTP нового аккаунта или явное принятие существующим."""
 
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import authz
-from app.models.enums import STAFF_ROLES, GlobalRole, InvitationStatus, TeamRole
+from app.models.enums import STAFF_ROLES, GlobalRole, InvitationStatus, TeamRole, UserStatus
 from app.models.invitation import Invitation, InvitationTeam
 from app.models.organization import Organization
 from app.models.team import Team, TeamMembership
-from app.models.user import User
-from app.schemas.organization import InvitationCreateIn
-from app.services import availability_service, notify_service, teams_service, users_service
+from app.models.user import User, display_name
+from app.schemas.organization import (
+    IncomingInvitationOut,
+    IncomingInvitationPageOut,
+    InvitationCreateIn,
+    InvitationLabelOut,
+)
+from app.services import (
+    audit_service,
+    availability_service,
+    notifications_service,
+    notify_service,
+    teams_service,
+    users_service,
+)
 from app.services.auth_service import _find_user, normalize_identifier
 from app.services.notify_service import NotifyError
 
@@ -79,9 +91,13 @@ async def create_invitation(db: AsyncSession, sender: User, data: InvitationCrea
         team_role=data.team_role,
         teams=[InvitationTeam(team_id=team.id) for team in teams],
         invited_by=sender.id,
+        recipient_user_id=existing_user.id if existing_user is not None else None,
         expires_at=datetime.now(UTC) + timedelta(days=settings.invite_ttl_days),
     )
     db.add(invitation)
+    await db.flush()
+    if existing_user is not None and existing_user.status == UserStatus.active:
+        await notifications_service.notify_invitation(db, invitation, org.name, [team.name for team in teams])
     org_name = org.name
     team_names = " / ".join(team.name for team in teams) or None
     await db.commit()
@@ -117,13 +133,16 @@ async def _revoke_previous(db: AsyncSession, identifier: str, sender: User) -> N
                     status_code=409, detail="Заменить это приглашение может только администратор"
                 ) from exc
         invitation.status = InvitationStatus.revoked
+        await notifications_service.finish_invitation_notification(
+            db, invitation.id, InvitationStatus.revoked
+        )
 
 
 async def _can_consume(db: AsyncSession, user: User, invitation: Invitation) -> bool:
     if user.org_id not in (None, invitation.org_id):
         return False
     sender = await db.get(User, invitation.invited_by, populate_existing=True)
-    if sender is None or sender.org_id != invitation.org_id:
+    if sender is None or sender.status != UserStatus.active or sender.org_id != invitation.org_id:
         return False
     try:
         await authz.require_invitation_sender(
@@ -167,16 +186,14 @@ async def _can_consume(db: AsyncSession, user: User, invitation: Invitation) -> 
 
 async def consume_for_user(db: AsyncSession, user: User) -> None:
     """Весь набор либо применяется в транзакции verify_otp, либо остаётся pending."""
-    identifiers = [value for value in (user.email, user.phone) if value]
-    if not identifiers:
-        return
+
     # Фиксируем изменения auth до обновления объекта; блокировка пользователя
     # сериализует одновременные входы с разных устройств и вставки членств.
     await db.flush()
     await db.refresh(user, with_for_update=True)
     invitation = await db.scalar(
         select(Invitation)
-        .where(Invitation.identifier.in_(identifiers), Invitation.status == InvitationStatus.pending)
+        .where(authz.invitation_recipient_clause(user), Invitation.status == InvitationStatus.pending)
         .order_by(Invitation.created_at.desc(), Invitation.id.desc())
         .limit(1)
         .with_for_update()
@@ -197,6 +214,125 @@ async def consume_for_user(db: AsyncSession, user: User) -> None:
     await _apply_invitation(db, user, invitation)
     invitation.status = InvitationStatus.accepted
     invitation.accepted_at = now
+
+
+async def list_incoming(
+    db: AsyncSession, user: User, *, page: int = 1, size: int = 20
+) -> IncomingInvitationPageOut:
+    visible = (
+        authz.invitation_recipient_clause(user),
+        Invitation.status == InvitationStatus.pending,
+        Invitation.expires_at > datetime.now(UTC),
+    )
+    total = await db.scalar(select(func.count()).select_from(Invitation).where(*visible))
+    rows = (
+        await db.execute(
+            select(Invitation, Organization.name, User)
+            .join(Organization, Organization.id == Invitation.org_id)
+            .join(User, User.id == Invitation.invited_by)
+            .where(*visible)
+            .order_by(Invitation.created_at.desc(), Invitation.id.desc())
+            .offset((page - 1) * size)
+            .limit(size)
+        )
+    ).all()
+    team_ids = {team_id for invitation, _, _ in rows for team_id in invitation.team_ids}
+    teams = {team.id: team for team in await db.scalars(select(Team).where(Team.id.in_(team_ids)))}
+    items = []
+    for invitation, org_name, sender in rows:
+        targets = [
+            teams[team_id]
+            for team_id in invitation.team_ids
+            if team_id in teams and teams[team_id].org_id == invitation.org_id
+        ]
+        items.append(
+            IncomingInvitationOut(
+                id=invitation.id,
+                organization=InvitationLabelOut(id=invitation.org_id, name=org_name),
+                invited_by=InvitationLabelOut(
+                    id=sender.id, name=display_name(sender.last_name, sender.first_name)
+                ),
+                global_role=invitation.global_role,
+                team_role=invitation.team_role,
+                teams=[InvitationLabelOut(id=team.id, name=team.name) for team in targets],
+                expires_at=invitation.expires_at,
+                can_accept=await _can_consume(db, user, invitation),
+            )
+        )
+    return IncomingInvitationPageOut(items=items, total=total or 0, page=page, size=size)
+
+
+async def _lock_incoming(db: AsyncSession, user: User, invitation_id: uuid.UUID) -> Invitation:
+    # Как в OTP: сначала пользователь, потом приглашение. Два параллельных
+    # принятия разных организаций не могут переписать друг другу org_id.
+    await db.flush()
+    await db.refresh(user, with_for_update=True)
+    invitation = await db.scalar(
+        select(Invitation)
+        .where(Invitation.id == invitation_id, authz.invitation_recipient_clause(user))
+        .with_for_update()
+    )
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Приглашение не найдено")
+    return invitation
+
+
+async def _require_pending(db: AsyncSession, invitation: Invitation) -> None:
+    if invitation.status == InvitationStatus.expired:
+        raise HTTPException(status_code=410, detail="Срок приглашения истёк")
+    if invitation.status != InvitationStatus.pending:
+        raise HTTPException(status_code=409, detail="Приглашение уже обработано или отозвано")
+    if invitation.expires_at <= datetime.now(UTC):
+        invitation.status = InvitationStatus.expired
+        await notifications_service.finish_invitation_notification(
+            db, invitation.id, InvitationStatus.expired
+        )
+        await db.commit()
+        raise HTTPException(status_code=410, detail="Срок приглашения истёк")
+
+
+async def accept_invitation(db: AsyncSession, user: User, invitation_id: uuid.UUID) -> Invitation:
+    invitation = await _lock_incoming(db, user, invitation_id)
+    if invitation.status == InvitationStatus.accepted:
+        return invitation
+    await _require_pending(db, invitation)
+    if not await _can_consume(db, user, invitation):
+        raise HTTPException(
+            status_code=409,
+            detail="Приглашение больше нельзя принять: изменились права, роли или организация",
+        )
+    await _apply_invitation(db, user, invitation)
+    invitation.recipient_user_id = user.id
+    invitation.status = InvitationStatus.accepted
+    invitation.accepted_at = datetime.now(UTC)
+    await notifications_service.finish_invitation_notification(db, invitation.id, InvitationStatus.accepted)
+    audit_service.log(
+        db,
+        user.id,
+        "invitation.accept",
+        "user",
+        user.id,
+        {"invitation_id": str(invitation.id), "organization_id": str(invitation.org_id)},
+    )
+    await db.commit()
+    await db.refresh(invitation)
+    return invitation
+
+
+async def decline_invitation(db: AsyncSession, user: User, invitation_id: uuid.UUID) -> Invitation:
+    invitation = await _lock_incoming(db, user, invitation_id)
+    if invitation.status == InvitationStatus.declined:
+        return invitation
+    await _require_pending(db, invitation)
+    invitation.recipient_user_id = user.id
+    invitation.status = InvitationStatus.declined
+    await notifications_service.finish_invitation_notification(db, invitation.id, InvitationStatus.declined)
+    audit_service.log(
+        db, user.id, "invitation.decline", "user", user.id, {"invitation_id": str(invitation.id)}
+    )
+    await db.commit()
+    await db.refresh(invitation)
+    return invitation
 
 
 async def _apply_invitation(db: AsyncSession, user: User, invitation: Invitation) -> None:

@@ -103,6 +103,7 @@ OWNED = [
     (Notification, Notification.athlete_id),
     (TeamMembership, TeamMembership.user_id),
     (RefreshToken, RefreshToken.user_id),
+    (Invitation, Invitation.recipient_user_id),
 ]
 
 # FK на users.id, которые остаются за надгробием, с причиной. Вместе с OWNED это

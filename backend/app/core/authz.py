@@ -7,8 +7,9 @@
 import uuid
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.enums import (
     COACH_ROLES,
@@ -19,6 +20,7 @@ from app.models.enums import (
     TeamRole,
 )
 from app.models.event import Event
+from app.models.invitation import Invitation
 from app.models.team import Team, TeamMembership
 from app.models.user import User
 from app.models.workout import Workout, WorkoutSession
@@ -79,6 +81,19 @@ async def require_team_coach(db: AsyncSession, user: User, team_id: uuid.UUID) -
 async def require_org_admin(user: User) -> None:
     if not is_org_admin(user):
         raise _forbidden("Требуется роль администратора организации")
+
+
+def invitation_recipient_clause(user: User) -> ColumnElement[bool]:
+    """Привязанный получатель либо подтверждённый контакт старого приглашения."""
+    identifiers = []
+    if user.email and user.email_verified:
+        identifiers.append(user.email)
+    if user.phone and user.phone_verified:
+        identifiers.append(user.phone)
+    return or_(
+        Invitation.recipient_user_id == user.id,
+        and_(Invitation.recipient_user_id.is_(None), Invitation.identifier.in_(identifiers)),
+    )
 
 
 async def require_invitation_sender(

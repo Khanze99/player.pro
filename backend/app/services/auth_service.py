@@ -160,10 +160,12 @@ async def verify_otp(
         )
     )
 
-    # Консюмим ожидающее приглашение (one-time) → привязка к орг/команде в той же транзакции
+    # Первый вход завершает приглашение нового пользователя. Действующий аккаунт
+    # принимает его явно в приложении, обычный логин не выдаёт доступ к его данным.
     from app.services import invitations_service  # локальный импорт — разрыв цикла auth↔invitations
 
-    await invitations_service.consume_for_user(db, user)
+    if is_new_user:
+        await invitations_service.consume_for_user(db, user)
 
     await db.commit()
 
@@ -219,6 +221,7 @@ async def build_me_out(db: AsyncSession, user: User) -> MeOut:
     """Профиль + статус юридического гейта — единый ответ для клиентского
     роутинга онбординга (docs/plan-onboarding-consent.md), без похода в
     /consents/policy отдельным запросом."""
+
     consent_status = await policy_consent_service.status_for(db, user.id)
     return MeOut(
         id=user.id,

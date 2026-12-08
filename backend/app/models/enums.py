@@ -150,6 +150,7 @@ class MedicalExamKind(str, enum.Enum):
 class InvitationStatus(str, enum.Enum):
     pending = "pending"
     accepted = "accepted"
+    declined = "declined"
     revoked = "revoked"
     expired = "expired"
 
@@ -232,6 +233,7 @@ class NotificationType(str, enum.Enum):
     rpe_reminder = "rpe_reminder"
     wellness_reminder = "wellness_reminder"
     availability_changed = "availability_changed"
+    team_invitation = "team_invitation"
 
 
 class ExerciseSource(str, enum.Enum):

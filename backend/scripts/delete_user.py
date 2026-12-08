@@ -43,6 +43,7 @@ from app.database import AsyncSessionLocal  # noqa: E402
 DIRECT_REFS = [
     ("audit_logs", "actor_id"),
     ("invitations", "invited_by"),
+    ("invitations", "recipient_user_id"),
     ("refresh_tokens", "user_id"),
     ("team_memberships", "user_id"),
     ("athlete_profiles", "user_id"),
