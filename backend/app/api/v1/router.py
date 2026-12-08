@@ -14,6 +14,7 @@ from app.api.v1 import (
     exercises,
     features,
     injuries,
+    leads,
     medical_exams,
     notifications,
     nutrition,
@@ -36,6 +37,8 @@ router.include_router(consent.router)
 # account тоже без гейта: удалиться можно, не принимая новую редакцию документов
 # (экран consent → «Не согласен, удалить аккаунт», docs/plan-legal-texts.md).
 router.include_router(account.router)
+# Контактная заявка публична; API просмотра/управления в приложении нет.
+router.include_router(leads.router)
 
 # features/branding уже требуют CurrentUser (авторизация), но не завязаны на
 # согласие: в потоке онбординга экран consent идёт сразу после логина и не

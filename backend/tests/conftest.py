@@ -9,6 +9,10 @@ os.environ["DEBUG"] = "true"
 # уходили бы письмами на выдуманные адреса и падали по таймауту Postbox
 os.environ["OTP_EMAIL_CHANNEL"] = "log"
 os.environ["OTP_PHONE_CHANNEL"] = "log"
+os.environ["LEAD_TELEGRAM_BOT_TOKEN"] = ""
+os.environ["LEAD_TELEGRAM_CHAT_ID"] = ""
+os.environ["LEAD_NOTIFY_EMAIL"] = ""
+
 # Фича-флаги фиксируем: иначе локальный .env протекал бы в тесты и они
 # начинали бы зависеть от того, что разработчик включил у себя
 os.environ["FEATURE_CYCLE_ENABLED"] = "false"
@@ -65,6 +69,9 @@ def _celery_async_runtime():
 @pytest.fixture(autouse=True)
 async def _fresh_state():
     otp_module._store = None  # сброс in-memory OTP и rate-limit между тестами
+    from app.core.public_requests import reset_public_limits
+
+    reset_public_limits()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)

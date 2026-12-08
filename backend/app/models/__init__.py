@@ -36,6 +36,7 @@ from app.models.event import Attendance, Event, EventWorkoutAthlete
 from app.models.exercise import Exercise
 from app.models.injury import InjuryRecord
 from app.models.invitation import Invitation, InvitationTeam
+from app.models.lead import LeadRequest
 from app.models.medical_exam import MedicalExam
 from app.models.metric import DailyMetric, Streak
 from app.models.notification import Notification
@@ -54,6 +55,7 @@ from app.models.workout import Workout, WorkoutItem, WorkoutSession, WorkoutSess
 
 __all__ = [
     "AuditLog",
+    "LeadRequest",
     "AvailabilityRecord",
     "AvailabilityBaseline",
     "AvailabilityChange",

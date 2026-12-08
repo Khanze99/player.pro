@@ -1,6 +1,6 @@
 import re
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Ревью-аккаунты принимаются только на нашем домене: по ошибке вписанный адрес
@@ -104,6 +104,13 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://localhost:6379/2"
     # Тесты выставляют true + memory-транспорт: .delay() исполняется синхронно.
     celery_task_always_eager: bool = False
+
+    public_requests_per_hour: int = Field(default=20, ge=1, le=500)
+    public_trusted_proxy_cidrs: str = ""
+
+    lead_telegram_bot_token: SecretStr = SecretStr("")
+    lead_telegram_chat_id: str = ""
+    lead_notify_email: str = ""
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:8081"]
 

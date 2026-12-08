@@ -16,7 +16,7 @@ celery_app = Celery(
     "playerpro",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
-    include=["app.tasks.analytics_tasks", "app.tasks.notification_tasks"],
+    include=["app.tasks.analytics_tasks", "app.tasks.notification_tasks", "app.tasks.lead_tasks"],
 )
 
 celery_app.conf.update(
@@ -36,6 +36,10 @@ celery_app.conf.update(
 # Колокольчик (docs/plan-notifications.md): напоминания и чистка старых уведомлений.
 # Отдельно от nightly_recalc_enabled: выключение пересчёта не должно глушить напоминания.
 _beat_schedule: dict = {
+    "leads-outbox": {
+        "task": "app.tasks.lead_tasks.deliver",
+        "schedule": crontab(minute="*"),
+    },
     "notifications-rpe-reminders": {
         "task": "app.tasks.notification_tasks.rpe_reminders",
         "schedule": crontab(minute="*/10"),

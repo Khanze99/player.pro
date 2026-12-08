@@ -438,6 +438,13 @@ def test_every_v1_router_is_gated_or_explicitly_allowlisted():
 
         if name in allowlist:
             continue
+        if name == "leads":
+            # Контактная заявка не требует регистрации/медицинского согласия.
+            # Исключение узкое: любые новые методы этого роутера должны пройти ревью.
+            assert len(matching) == 1
+            assert matching[0].path == "/api/v1/leads"
+            assert matching[0].methods == {"POST"}
+            continue
 
         for route in matching:
             deps = [getattr(d, "dependency", d) for d in getattr(route, "dependencies", [])]
