@@ -265,6 +265,13 @@
   textarea{resize:vertical;min-height:80px;}
   .lead .btn-primary{margin-top:6px;width:100%;padding:13px;font-size:15px;}
   .form-note{font-size:11.5px;color:var(--text-faint);margin-top:2px;}
+  .lead-consent{display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.6;color:var(--text-muted);cursor:pointer;}
+  .lead-consent input{width:18px;height:18px;flex:none;margin-top:3px;accent-color:var(--brand);}
+  .lead-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;}
+  .form-status{padding:14px 16px;border:1px solid var(--brand);border-radius:var(--r-control);color:var(--text);background:var(--brand-dim);font-size:13px;line-height:1.6;}
+  .form-status.is-error{border-color:var(--risk);background:var(--surface);}
+  .form-status[hidden]{display:none;}
+  .lead button:disabled{opacity:.6;cursor:wait;}
 
   /* ============ Footer ============ */
   footer{border-top:1px solid var(--border);padding:56px 0 34px;}
@@ -619,22 +626,26 @@
           <a href="#">player-pro.ru</a>
         </div>
       </div>
-      <form class="lead" onsubmit="return false;">
+      <form id="lead-form" class="lead" action="/api/v1/leads" method="post">
         <div class="field-row">
-          <div><label for="f-name">Имя</label><input id="f-name" type="text" placeholder="Иван Петров"></div>
-          <div><label for="f-org">Организация (если есть)</label><input id="f-org" type="text" placeholder="ФК «Вымпел»"></div>
+          <div><label for="f-name">Имя</label><input id="f-name" name="name" type="text" placeholder="Иван Петров" autocomplete="name" maxlength="128" required></div>
+          <div><label for="f-org">Организация (если есть)</label><input id="f-org" name="organization" type="text" placeholder="ФК «Вымпел»" autocomplete="organization" maxlength="255"></div>
         </div>
         <div class="field-row">
-          <div><label for="f-contact">Email или телефон</label><input id="f-contact" type="text" placeholder="ivan@club.ru"></div>
+          <div><label for="f-contact">Email или телефон</label><input id="f-contact" name="contact" type="text" placeholder="ivan@club.ru или +7…" maxlength="255" required></div>
           <div><label for="f-role">Роль</label>
-            <select id="f-role">
-              <option>Тренер</option><option>Врач</option><option>Администратор</option><option>Для себя (личный режим)</option><option>Инвестор / грант</option>
+            <select id="f-role" name="role" required>
+              <option value="coach">Тренер</option><option value="medic">Врач</option><option value="admin">Администратор</option><option value="personal">Для себя (личный режим)</option><option value="investor">Инвестор / грант</option>
             </select>
           </div>
         </div>
-        <div><label for="f-msg">Сообщение</label><textarea id="f-msg" placeholder="Команда или личное использование - расскажите, что нужно"></textarea></div>
-        <button class="btn btn-primary" type="submit">Отправить заявку</button>
-        <span class="form-note">Нажимая «Отправить», вы соглашаетесь на обработку персональных данных в соответствии с <a href="/privacy">Политикой конфиденциальности</a>.</span>
+        <div><label for="f-msg">Сообщение</label><textarea id="f-msg" name="message" maxlength="1000" aria-describedby="lead-message-note" placeholder="Команда или личное использование - расскажите, что нужно"></textarea></div>
+        <span id="lead-message-note" class="form-note">Не указывайте в сообщении медицинские данные спортсменов.</span>
+        <div class="lead-trap" aria-hidden="true"><label for="f-website">Оставьте поле пустым</label><input id="f-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <label class="lead-consent" for="f-consent"><input id="f-consent" name="consent" type="checkbox" required><span>Согласен на обработку имени, контакта и сведений заявки для обратной связи: <a href="/lead-consent" target="_blank" rel="noopener">текст согласия</a> и <a href="/privacy" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>
+        <button id="lead-submit" class="btn btn-primary" type="submit">Отправить заявку</button>
+        <div id="lead-status" class="form-status" role="status" aria-live="polite" tabindex="-1" hidden></div>
+        <noscript><p class="form-note">Для отправки заявки включите JavaScript в браузере.</p><style>#lead-submit{display:none}</style></noscript>
       </form>
     </div>
   </div>
@@ -681,5 +692,6 @@
   </div>
 </footer>
 
+<script src="/lead-form.js" defer></script>
 </body>
 </html>
