@@ -60,7 +60,10 @@ class Notifier(ABC):
 
 
 class LogNotifier(Notifier):
-    """Пишет сообщение в лог — дев и UAT-стенд, где шлюзов ещё нет."""
+    """Дев/UAT: OTP не доставляется и не раскрывается; debug-код доступен через API."""
+
+    async def send_otp(self, recipient: str, code: str) -> None:
+        logger.info("OTP delivery skipped: channel=log")
 
     async def deliver(self, recipient: str, subject: str, text: str) -> None:
         logger.info("Notify %s | %s | %s", recipient, subject, text)
@@ -92,8 +95,9 @@ class EmailNotifier(Notifier):
                     smtp.login(settings.smtp_user, settings.smtp_password)
                 smtp.send_message(message)
         except (smtplib.SMTPException, OSError) as exc:
-            # Наружу отдаём нейтральную ошибку: детали SMTP — только в лог.
-            logger.warning("SMTP send failed: %s", exc)
+            # SMTP replies may contain recipient addresses and message fragments.
+            smtp_code = exc.smtp_code if isinstance(exc, smtplib.SMTPResponseException) else None
+            logger.warning("SMTP send failed error_type=%s smtp_code=%s", type(exc).__name__, smtp_code)
             raise NotifyError("Не удалось отправить письмо") from exc
 
 

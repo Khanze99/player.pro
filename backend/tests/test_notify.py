@@ -41,10 +41,12 @@ def test_unknown_channel_rejected():
         get_notifier("email")
 
 
-async def test_log_notifier_writes_code(caplog):
+async def test_log_notifier_does_not_expose_otp_or_recipient(caplog):
     with caplog.at_level(logging.INFO, logger="app.services.notify_service"):
         await LogNotifier().send_otp("player@example.com", "123456")
-    assert "123456" in caplog.text
+    assert "123456" not in caplog.text
+    assert "player@example.com" not in caplog.text
+    assert "OTP delivery skipped" in caplog.text
 
 
 async def test_sms_channel_not_wired_yet():

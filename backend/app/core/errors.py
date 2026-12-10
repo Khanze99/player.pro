@@ -14,6 +14,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.core.auth_events import AuthAttempt
 from app.core.availability import AvailabilityError
 
 
@@ -29,7 +30,12 @@ def _finite(value: Any) -> Any:
 
 async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = exc.errors()
-    if _request.url.path.startswith("/api/v1/availability"):
+    operation = {"/api/v1/auth/otp/request": "request", "/api/v1/auth/otp/verify": "verify"}.get(
+        _request.url.path
+    )
+    if operation in ("request", "verify"):
+        AuthAttempt(operation).emit(f"otp_{operation}_rejected", "invalid_payload")
+    if _request.url.path.startswith(("/api/v1/availability", "/api/v1/auth/")):
         errors = [{k: v for k, v in error.items() if k in {"loc", "msg", "type"}} for error in errors]
     return JSONResponse(status_code=422, content={"detail": _finite(jsonable_encoder(errors))})
 
