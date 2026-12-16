@@ -11,9 +11,11 @@
 // спрашиваем: team_role в запросе не передаём, бэкенд сам сохраняет текущую
 // (у всех в этом списке она и так athlete — teams_service.transfer_member).
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { AthleteAvatar } from "@/components/AthleteAvatar";
 import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
 import type { Team, TeamMember } from "@/types";
@@ -100,6 +102,9 @@ export function RosterTable({
               onChange={() => toggle(member.user_id)}
               className="w-4 h-4 shrink-0"
             />
+            <Link href={`/teams/${teamId}/athletes/${member.user_id}`} aria-label={`Карточка спортсмена — ${member.name}`}>
+              <AthleteAvatar athleteId={member.user_id} name={member.name} avatarUrl={member.avatar_url} />
+            </Link>
             <div className="flex-1">
               <p className="text-sm text-[var(--text)]">{member.name}</p>
               <p className="text-xs text-[var(--text-faint)]">в команде с {formatDate(member.since)}</p>

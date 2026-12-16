@@ -20,6 +20,7 @@ class SquadPlayerOut(BaseModel):
     """Строка экрана Squad Status (раздел 3.2 ТЗ)."""
 
     athlete_id: uuid.UUID
+    avatar_url: str | None = None
     name: str
     position: str | None
     is_birthday: bool = False
@@ -48,6 +49,7 @@ class SquadStatusOut(BaseModel):
     team_id: uuid.UUID
     date: date_type
     is_today: bool = True
+    can_upload_avatars: bool = False
     players: list[SquadPlayerOut]
 
 

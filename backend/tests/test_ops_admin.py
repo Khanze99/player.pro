@@ -507,3 +507,31 @@ async def test_root_argv_does_not_accept_password_and_getpass_is_interactive_onl
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     with pytest.raises(SystemExit, match="интерактивный"):
         read_password()
+
+
+async def test_root_athlete_avatar(console, db, tmp_path, monkeypatch):
+    from tests.test_profile import _png
+
+    monkeypatch.setattr(settings, "media_dir", str(tmp_path))
+    org, browser, _ = console
+    uid = org["athlete1"]["user_id"]
+    url = "/admin/athlete-avatar"
+    session = await _login(console)
+    page = await browser.get(f"/admin/user/details/{uid}")
+    assert url in page.text and session["csrf"] in page.text
+    data = {"athlete_id": uid, "org_id": await _org_id(db, org), "confirm": "yes"}
+    files = {"file": ("profile.png", _png() + bytes(20000), "image/png")}
+    assert (await browser.post(url, data=data, files=files)).status_code == 403
+    data["csrf"] = session["csrf"]
+    for change, code in [
+        ({"org_id": str(uuid.uuid4())}, 404),
+        ({"athlete_id": org["coach"]["user_id"]}, 404),
+        ({"confirm": "no"}, 422),
+    ]:
+        assert (await browser.post(url, data=data | change, files=files)).status_code == code
+    result = await browser.post(url, data=data, files=files)
+    assert result.status_code == 303, result.text
+    assert result.headers["location"] == f"/admin/user/details/{uid}?uploaded=1"
+    log = await db.scalar(select(AuditLog).where(AuditLog.action == "profile.avatar.set"))
+    assert log.actor_id is None and log.system_admin_id is not None and log.resource_id == uid
+    assert (await db.get(User, uuid.UUID(uid))).avatar_path

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbSession
+from app.config import settings
 from app.core import authz, calculations
 from app.models.enums import Sex
 from app.models.user import User
@@ -67,8 +68,8 @@ async def set_my_weight_goal(data: WeightGoalIn, user: CurrentUser, db: DbSessio
 @router.put("/me/avatar", response_model=MeOut)
 async def set_my_avatar(file: UploadFile, user: CurrentUser, db: DbSession):
     """Фото пересоздаётся сервером в квадрат WEBP без метадаты (EXIF/GPS)."""
-    raw = await file.read()
-    updated = await avatar_service.store(db, user, raw, file.content_type)
+    raw = await file.read(settings.avatar_max_upload_bytes + 1)
+    updated = await avatar_service.store(db, user, raw, file.content_type, actor=user)
     return await auth_service.build_me_out(db, updated)
 
 
@@ -120,5 +121,5 @@ async def user_avatar(user_id: uuid.UUID, viewer: CurrentUser, db: DbSession):
     return FileResponse(
         path,
         media_type="image/webp",
-        headers={"Cache-Control": "private, max-age=86400"},
+        headers={"Cache-Control": "private, no-store"},
     )

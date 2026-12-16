@@ -47,7 +47,7 @@ from app.schemas.dashboard import (
     TeamSummaryOut,
     WellnessReportOut,
 )
-from app.services import availability_service
+from app.services import availability_service, avatar_service
 
 LOAD_WINDOW_DAYS = 7
 INJURY_WINDOW_DAYS = 90
@@ -62,14 +62,14 @@ async def local_today(db: AsyncSession, team_id: uuid.UUID) -> date:
     return datetime.now(UTC).astimezone(ZoneInfo(timezone or "UTC")).date()
 
 
-async def _team_athletes(db: AsyncSession, team_id: uuid.UUID) -> list[tuple[uuid.UUID, str]]:
+async def _team_athletes(db: AsyncSession, team_id: uuid.UUID) -> list[tuple[uuid.UUID, str, str | None]]:
     rows = await db.execute(
-        select(User.id, User.last_name, User.first_name)
+        select(User.id, User.last_name, User.first_name, User.avatar_path)
         .join(TeamMembership, TeamMembership.user_id == User.id)
         .where(TeamMembership.team_id == team_id, TeamMembership.team_role == TeamRole.athlete)
         .order_by(User.last_name, User.first_name)
     )
-    return [(athlete_id, display_name(last, first)) for athlete_id, last, first in rows]
+    return [(uid, display_name(last, first), path) for uid, last, first, path in rows]
 
 
 async def _current_availability(
@@ -148,7 +148,7 @@ async def _window_metrics(
 async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> SquadStatusOut:
     today = await local_today(db, team_id)
     athletes = await _team_athletes(db, team_id)
-    athlete_ids = [athlete_id for athlete_id, _ in athletes]
+    athlete_ids = [athlete_id for athlete_id, _, _ in athletes]
     if not athlete_ids:
         return SquadStatusOut(team_id=team_id, date=day, is_today=day == today, players=[])
 
@@ -188,13 +188,14 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     }
 
     players = []
-    for athlete_id, name in athletes:
+    for athlete_id, name, path in athletes:
         metric = metrics.get(athlete_id)
         load_7d, performance_7d = window.get(athlete_id, (0.0, None))
         players.append(
             SquadPlayerOut(
                 athlete_id=athlete_id,
                 name=name,
+                avatar_url=avatar_service.avatar_url(athlete_id, path),
                 position=positions.get(athlete_id),
                 is_birthday=athlete_id in birthdays,
                 readiness=metric.readiness if metric else None,
@@ -459,7 +460,7 @@ async def team_summary(db: AsyncSession, team_id: uuid.UUID, day: date) -> TeamS
 async def team_injuries(db: AsyncSession, team_id: uuid.UUID, day: date) -> TeamInjuriesOut:
     """Травмы (InjuryRecord) + болезни (флаг symptom в опросе) одним списком."""
     athletes = await _team_athletes(db, team_id)
-    names = dict(athletes)
+    names = {uid: name for uid, name, _ in athletes}
     athlete_ids = list(names)
     if not athlete_ids:
         return TeamInjuriesOut(

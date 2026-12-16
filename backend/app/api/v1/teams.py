@@ -1,8 +1,9 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, UploadFile
 
 from app.api.deps import CurrentUser, DbSession
+from app.config import settings
 from app.core import authz
 from app.schemas.team import (
     LocationIn,
@@ -14,7 +15,7 @@ from app.schemas.team import (
     TeamUpdateIn,
     TransferIn,
 )
-from app.services import teams_service
+from app.services import avatar_service, teams_service
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -41,6 +42,15 @@ async def update_team(team_id: uuid.UUID, data: TeamUpdateIn, user: CurrentUser,
 async def list_members(team_id: uuid.UUID, user: CurrentUser, db: DbSession):
     await authz.require_team_member(db, user, team_id)
     return await teams_service.list_members(db, team_id)
+
+
+@router.put("/{team_id}/members/{athlete_id}/avatar", status_code=204)
+async def set_athlete_avatar(
+    team_id: uuid.UUID, athlete_id: uuid.UUID, file: UploadFile, user: CurrentUser, db: DbSession
+):
+    target = await authz.require_avatar_target(db, user, athlete_id, team_id=team_id)
+    raw = await file.read(settings.avatar_max_upload_bytes + 1)
+    await avatar_service.store(db, target, raw, file.content_type, actor=user)
 
 
 @router.put("/{team_id}/members", status_code=204)

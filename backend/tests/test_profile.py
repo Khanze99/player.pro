@@ -283,7 +283,7 @@ async def test_avatar_upload_download_delete_roundtrip(client):
         headers=user["headers"],
     )
     assert up.status_code == 200, up.text
-    assert up.json()["avatar_url"] == f"/api/v1/users/{user['user_id']}/avatar"
+    assert up.json()["avatar_url"].startswith(f"/api/v1/users/{user['user_id']}/avatar?v=")
 
     got = await client.get(f"/api/v1/users/{user['user_id']}/avatar", headers=user["headers"])
     assert got.status_code == 200

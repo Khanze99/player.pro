@@ -40,3 +40,9 @@ class OpsRecalcIn(BaseModel):
     resource_id: uuid.UUID
     end_date: date
     confirm: Literal["yes"]
+
+
+class OpsAvatarIn(BaseModel):
+    org_id: uuid.UUID
+    athlete_id: uuid.UUID
+    confirm: Literal["yes"]

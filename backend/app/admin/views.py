@@ -35,6 +35,7 @@ class ReadOnlyView(ModelView):
 
 
 class UsersView(ReadOnlyView, model=User):
+    details_template = "user_details.html"
     name = "Пользователь"
     name_plural = "Пользователи"
     icon = "fa-solid fa-users"

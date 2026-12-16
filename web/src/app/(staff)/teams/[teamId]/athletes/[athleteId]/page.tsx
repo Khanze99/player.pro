@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AthleteAvatar } from "@/components/AthleteAvatar";
 import { AvailabilityCard } from "@/components/AvailabilityCard";
 import { CycleCard } from "@/components/CycleCard";
 import { DayDetailPanel } from "@/components/DayDetailPanel";
@@ -73,29 +74,41 @@ export default async function AthletePage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <Link href={`/teams/${teamId}`} className="text-sm text-[var(--accent)] hover:text-[var(--accent-hover)]">
-            ← К составу
-          </Link>
-          <h1 className="text-xl font-semibold text-[var(--text)] mt-1">{player?.name ?? "Игрок"}</h1>
-          {player?.position && <p className="text-sm text-[var(--text-muted)]">{player.position}</p>}
-          <Link
-            href={`/teams/${teamId}/athletes/${athleteId}/stats`}
-            className="text-xs text-[var(--accent)] hover:text-[var(--accent-hover)] mt-1 inline-block"
-          >
-            Паспорт игрока — статистика по сезонам →
-          </Link>
-        </div>
-        {player && (
-          <div className="text-right">
-            <p className="text-3xl font-semibold" style={{ color: zoneColorVar(player.readiness_zone) }}>
-              {player.readiness ?? "—"}
-            </p>
-            <p className="text-xs text-[var(--text-faint)]">готовность сегодня</p>
+      <header>
+        <Link href={`/teams/${teamId}`} className="text-sm text-[var(--accent)] hover:text-[var(--accent-hover)]">
+          ← К составу
+        </Link>
+        <div className="mt-3 flex items-center gap-5">
+          {player && (
+            <AthleteAvatar
+              key={athleteId}
+              profile
+              athleteId={athleteId}
+              name={player.name}
+              avatarUrl={player.avatar_url}
+              editTeamId={squad.can_upload_avatars ? teamId : undefined}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-xl font-semibold text-[var(--text)]">{player?.name || "Игрок"}</h1>
+            {player?.position && <p className="text-sm text-[var(--text-muted)]">{player.position}</p>}
+            <Link
+              href={`/teams/${teamId}/athletes/${athleteId}/stats`}
+              className="text-xs text-[var(--accent)] hover:text-[var(--accent-hover)] mt-1 inline-block"
+            >
+              Паспорт игрока — статистика по сезонам →
+            </Link>
           </div>
-        )}
-      </div>
+          {player && (
+            <div className="text-right">
+              <p className="text-3xl font-semibold" style={{ color: zoneColorVar(player.readiness_zone) }}>
+                {player.readiness ?? "—"}
+              </p>
+              <p className="text-xs text-[var(--text-faint)]">готовность сегодня</p>
+            </div>
+          )}
+        </div>
+      </header>
 
       <AvailabilityCard key={athleteId} athleteId={athleteId} />
 

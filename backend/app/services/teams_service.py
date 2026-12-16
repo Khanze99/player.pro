@@ -10,7 +10,7 @@ from app.models.enums import STAFF_ROLES, TeamRole
 from app.models.team import Location, Team, TeamMembership
 from app.models.user import User, display_name
 from app.schemas.team import LocationIn, MemberOut, TeamCreateIn, TeamUpdateIn, TransferIn
-from app.services import audit_service, availability_service
+from app.services import audit_service, availability_service, avatar_service
 
 
 def _is_staff_role(role: TeamRole) -> bool:
@@ -137,6 +137,7 @@ async def list_members(db: AsyncSession, team_id: uuid.UUID) -> list[MemberOut]:
             TeamMembership.user_id,
             User.last_name,
             User.first_name,
+            User.avatar_path,
             TeamMembership.team_role,
             TeamMembership.created_at,
         )
@@ -148,10 +149,11 @@ async def list_members(db: AsyncSession, team_id: uuid.UUID) -> list[MemberOut]:
         MemberOut(
             user_id=user_id,
             name=display_name(last, first),
+            avatar_url=avatar_service.avatar_url(user_id, path),
             team_role=TeamRole(role),
             since=created_at.date(),
         )
-        for user_id, last, first, role, created_at in rows
+        for user_id, last, first, path, role, created_at in rows
     ]
 
 
@@ -215,6 +217,7 @@ async def transfer_member(
     return MemberOut(
         user_id=user_id,
         name=display_name(member.last_name, member.first_name),
+        avatar_url=avatar_service.avatar_url(user_id, member.avatar_path),
         team_role=team_role,
         since=new_membership.created_at.date(),
     )

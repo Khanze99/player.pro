@@ -3,12 +3,13 @@
 // это админское действие, а не часть ежедневной картины состава.
 
 import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useMyTeams, useSquadStatus } from '@/api/hooks';
+import { useAvatar, useMyTeams, useSquadStatus } from '@/api/hooks';
 import type { SquadPlayer } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { BirthdayBadge } from '@/components/BirthdayBadge';
@@ -39,6 +40,9 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
   const { t } = useTranslation();
   const router = useRouter();
   const zoneColor = readinessColor(player.readiness_zone);
+  const avatar = useAvatar(player.avatar_url);
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const photo = player.avatar_url && player.avatar_url !== brokenUrl ? avatar.data : null;
 
   const flags: { label: string; color: string }[] = [];
   if (!player.wellness_filled) flags.push({ label: t('coach.noSurvey'), color: th.textMuted });
@@ -56,7 +60,22 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
       style={[rowStyles.row, last && { borderBottomWidth: 0 }]}
     >
       <View style={[rowStyles.badge, { borderColor: zoneColor }]}>
-        <Text style={[rowStyles.badgeText, { color: player.readiness != null ? th.text : th.textMuted }]}>
+        {photo ? (
+          <Image
+            source={{ uri: photo }}
+            style={rowStyles.avatar}
+            contentFit="cover"
+            cachePolicy="memory"
+            onError={() => setBrokenUrl(player.avatar_url ?? null)}
+          />
+        ) : null}
+        <Text
+          style={[
+            rowStyles.badgeText,
+            { color: player.readiness != null ? th.text : th.textMuted },
+            photo && [rowStyles.score, { borderColor: zoneColor }],
+          ]}
+        >
           {player.readiness ?? '—'}
         </Text>
       </View>
@@ -216,10 +235,23 @@ const makeRowStyles = (th: Theme) => StyleSheet.create({
   badge: {
     width: 46,
     height: 46,
-    borderRadius: 23,
+    borderRadius: 12,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatar: { width: 40, height: 40, borderRadius: 9 },
+  score: {
+    position: 'absolute',
+    bottom: -7,
+    borderWidth: 1,
+    borderRadius: 10,
+    backgroundColor: th.surface,
+    minWidth: 28,
+    paddingHorizontal: 4,
+    fontSize: 11,
+    lineHeight: 17,
+    textAlign: 'center',
   },
   badgeText: { fontFamily: th.font.display, fontSize: 15 },
   main: { flex: 1, minWidth: 0, gap: 3 },

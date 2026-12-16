@@ -1,0 +1,23 @@
+{% extends "sqladmin/details.html" %}
+{% block content %}
+{{ super() }}
+{% if model.org_id and model.status == "active" and model.global_role == "player" %}
+<div class="col-12"><div class="card"><div class="card-body">
+  <h2 class="card-title">Фото спортсмена</h2>
+  {% if request.query_params.get("uploaded") == "1" %}
+    <p role="status" class="alert alert-success">Фото обновлено.</p>
+  {% endif %}
+  <form method="post" action="/admin/athlete-avatar" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ request.session.csrf }}">
+    <input type="hidden" name="org_id" value="{{ model.org_id }}">
+    <input type="hidden" name="athlete_id" value="{{ model.id }}">
+    <label class="form-label" for="avatar">JPEG, PNG или WebP до 5 МБ. Фото будет обрезано до квадрата по центру.</label>
+    <input id="avatar" class="form-control mb-3" type="file" name="file" accept="image/jpeg,image/png,image/webp" required>
+    <label class="form-check mb-3"><input type="checkbox" class="form-check-input" name="confirm" value="yes" required>
+      <span class="form-check-label">Обновить фото профиля спортсмена {{ model.last_name }} {{ model.first_name }} во всех командах</span>
+    </label>
+    <button class="btn btn-primary">Сохранить фото</button>
+  </form>
+</div></div></div>
+{% endif %}
+{% endblock %}

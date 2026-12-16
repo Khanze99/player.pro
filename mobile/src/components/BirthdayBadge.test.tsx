@@ -25,10 +25,12 @@ jest.mock('react-native', () => ({
   Pressable: 'Pressable', Text: 'Text', View: 'View', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator',
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: jest.fn() }));
 jest.mock('@/auth/activeTeam', () => ({ activeTeamStore: jest.fn() }));
 jest.mock('@/api/hooks', () => ({
+  useAvatar: (url?: string) => ({ data: url ? "data:image/webp;base64,photo" : undefined }),
   useMyTeams: jest.fn(), useSquadStatus: jest.fn(),
   useNotifications: () => ({ data: { pages: [{ items: [mockNotification] }] } }),
   useMarkNotificationRead: () => ({ mutate: mockRead }),
@@ -63,7 +65,7 @@ function elements(node: ReactNode): ReactElement<ElementProps>[] {
     ? [child, ...elements(child.props.children)] : []);
 }
 function textOf(node: ReactNode): string {
-  return Children.toArray(node).map((child) => typeof child === 'string' ? child
+  return Children.toArray(node).map((child) => typeof child === 'string' || typeof child === 'number' ? String(child)
     : isValidElement<ElementProps>(child) ? textOf(child.props.children) : '').join(' ');
 }
 const player: SquadPlayer = {
@@ -86,6 +88,18 @@ describe('birthday in the squad and bell', () => {
     const tree = PlayerRow({ player: { ...player, is_birthday: flag }, last: false });
     expect(elements(tree).filter((node) => node.type === BirthdayBadge)).toHaveLength(0);
     expect(textOf(tree)).not.toContain('день рождения');
+  });
+
+  it('keeps the readiness score and birthday alongside a private photo', () => {
+    const tree = PlayerRow({
+      player: { ...player, avatar_url: '/api/v1/users/athlete-1/avatar?v=1', is_birthday: true },
+      last: false,
+    });
+    expect(JSON.stringify(tree)).toContain('data:image/webp;base64,photo');
+    expect(JSON.stringify(tree)).not.toContain('/api/v1/users/');
+    expect(textOf(tree)).toContain('82');
+    expect(textOf(tree)).toContain('Сегодня день рождения');
+    expect(JSON.stringify(PlayerRow({ player, last: false }))).not.toContain('data:image/');
   });
 
   it('adds a cake and caption without hiding medical flags', () => {

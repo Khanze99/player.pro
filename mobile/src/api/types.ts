@@ -267,6 +267,7 @@ export interface TeamMember {
 
 // Squad Status — строка дашборда тренера (backend/app/schemas/dashboard.py)
 export interface SquadPlayer {
+  avatar_url?: string | null;
   athlete_id: string;
   name: string;
   is_birthday?: boolean;

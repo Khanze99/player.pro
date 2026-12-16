@@ -10,8 +10,11 @@
 не сохраняется. Результат — квадрат `settings.avatar_size_px` в WEBP.
 """
 
+import asyncio
+import hashlib
 import io
 import secrets
+import uuid
 from pathlib import Path
 
 from fastapi import HTTPException, status
@@ -19,6 +22,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.models.system_admin import SystemAdmin
 from app.models.user import User
 from app.services import audit_service
 
@@ -43,7 +47,7 @@ def file_path(user: User) -> Path | None:
 def _process(raw: bytes) -> bytes:
     """Декодирует, приводит к квадрату avatar_size_px и ре-энкодит в WEBP без метадаты."""
     try:
-        with Image.open(io.BytesIO(raw)) as img:
+        with Image.open(io.BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as img:
             img = ImageOps.exif_transpose(img)  # учесть ориентацию до того, как снять EXIF
             img = img.convert("RGB")
             size = settings.avatar_size_px
@@ -57,7 +61,9 @@ def _process(raw: bytes) -> bytes:
         ) from exc
 
 
-async def store(db: AsyncSession, user: User, raw: bytes, content_type: str | None) -> User:
+async def store(
+    db: AsyncSession, user: User, raw: bytes, content_type: str | None, *, actor: User | SystemAdmin
+) -> User:
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -69,15 +75,24 @@ async def store(db: AsyncSession, user: User, raw: bytes, content_type: str | No
             detail="Файл больше 5 МБ",
         )
 
-    processed = _process(raw)
+    processed = await asyncio.to_thread(_process, raw)
+    # Сам спортсмен может менять фото одновременно со штабом. Для загрузок
+    # через состав строку уже заблокировал require_avatar_target.
+    if actor is user:
+        await db.refresh(user, ["avatar_path"], with_for_update=True)
     directory = avatars_dir()
     new_name = f"{user.id}_{secrets.token_hex(4)}.webp"
     (directory / new_name).write_bytes(processed)
 
     old_name = user.avatar_path
     user.avatar_path = new_name
-    audit_service.log(db, user.id, "profile.avatar.set", "user", user.id, {"file": new_name})
-    await db.commit()
+    log = audit_service.log_system if isinstance(actor, SystemAdmin) else audit_service.log
+    log(db, actor.id, "profile.avatar.set", "user", user.id, {"file": new_name})
+    try:
+        await db.commit()
+    except Exception:
+        (directory / new_name).unlink(missing_ok=True)
+        raise
     await db.refresh(user)
 
     if old_name and old_name != new_name:
@@ -86,6 +101,7 @@ async def store(db: AsyncSession, user: User, raw: bytes, content_type: str | No
 
 
 async def remove(db: AsyncSession, user: User) -> None:
+    await db.refresh(user, ["avatar_path"], with_for_update=True)
     old_name = user.avatar_path
     if old_name is None:
         return
@@ -95,6 +111,9 @@ async def remove(db: AsyncSession, user: User) -> None:
     (avatars_dir() / old_name).unlink(missing_ok=True)
 
 
-def avatar_url(user: User) -> str | None:
-    """Ссылка для клиента; None — аватар не загружен."""
-    return f"/api/v1/users/{user.id}/avatar" if user.avatar_path else None
+def avatar_url(user_id: uuid.UUID, path: str | None) -> str | None:
+    """URL меняется при замене фото, имя файла остаётся на сервере."""
+    if not path:
+        return None
+    version = hashlib.sha256(path.encode()).hexdigest()[:16]
+    return f"/api/v1/users/{user_id}/avatar?v={version}"

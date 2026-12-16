@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 from sqladmin import Admin, BaseView, expose
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import RedirectResponse, Response
 from starlette.routing import Route
@@ -17,10 +18,12 @@ from starlette.routing import Route
 from app.admin.auth import OperatorAuthentication, csrf_token
 from app.admin.views import METADATA_VIEWS
 from app.config import settings
+from app.core import authz
 from app.core.public_requests import limit_public_request
 from app.database import AsyncSessionLocal, engine
 from app.models.enums import GlobalRole, TeamRole
-from app.schemas.ops_admin import OpsInvitationIn, OpsRecalcIn
+from app.schemas.ops_admin import OpsAvatarIn, OpsInvitationIn, OpsRecalcIn
+from app.services import avatar_service
 from app.services import ops_admin_service as service
 
 
@@ -129,6 +132,28 @@ class OperationsView(BaseView):
         except (RedisError, SQLAlchemyError):
             return await self._error(request, "Хранилище временно недоступно", 503)
 
+    async def athlete_avatar(self, request: Request) -> Response:
+        try:
+            await limit_public_request(request, "ops-actions")
+            async with request.form(max_files=1) as form, AsyncSessionLocal() as db:
+                data = OpsAvatarIn.model_validate(
+                    {key: form.get(key) for key in ("org_id", "athlete_id", "confirm")}
+                )
+                file = form.get("file")
+                if not isinstance(file, UploadFile):
+                    raise HTTPException(422, "Выберите фотографию")
+                root = request.state.ops_user
+                target = await authz.require_avatar_target(db, root, data.athlete_id, org_id=data.org_id)
+                raw = await file.read(settings.avatar_max_upload_bytes + 1)
+                await avatar_service.store(db, target, raw, file.content_type, actor=root)
+            return RedirectResponse(f"/admin/user/details/{data.athlete_id}?uploaded=1", status_code=303)
+        except ValidationError:
+            return await self._error(request, "Проверьте поля и подтвердите замену фотографии", 422)
+        except HTTPException as exc:
+            return await self._error(request, str(exc.detail), exc.status_code)
+        except (OSError, RedisError, SQLAlchemyError):
+            return await self._error(request, "Хранилище временно недоступно", 503)
+
     async def job(self, request: Request) -> Response:
         task_id = request.path_params["task_id"]
         if task_id not in request.session.get("jobs", []):
@@ -178,4 +203,7 @@ def mount_admin(app: FastAPI) -> OperatorAdmin:
     admin.add_view(OperationsView)
     # Parameterized status URL is not a menu item; mount-wide security still applies.
     admin.admin.add_route("/jobs/{task_id}", OperationsView().job, methods=["GET"], name="job")
+    admin.admin.add_route(
+        "/athlete-avatar", OperationsView().athlete_avatar, methods=["POST"], name="athlete-avatar"
+    )
     return admin

@@ -20,6 +20,7 @@ export interface Team {
 // Состав команды + перевод между командами (docs/plan-player-transfer.md).
 // Только admin: эндпоинты требуют require_org_admin_for_teams на бэкенде.
 export interface TeamMember {
+  avatar_url?: string | null;
   user_id: string;
   name: string;
   team_role: TeamRole;
@@ -58,6 +59,7 @@ export interface Me {
 // ------------------------------------------------------------ Squad Status
 
 export interface SquadPlayer {
+  avatar_url?: string | null;
   athlete_id: string;
   name: string;
   is_birthday?: boolean;
@@ -80,6 +82,7 @@ export interface SquadPlayer {
 }
 
 export interface SquadStatus {
+  can_upload_avatars?: boolean;
   team_id: string;
   date: string;
   is_today?: boolean;

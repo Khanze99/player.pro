@@ -48,6 +48,7 @@ class MemberIn(BaseModel):
 
 class MemberOut(BaseModel):
     user_id: uuid.UUID
+    avatar_url: str | None = None
     name: str
     team_role: TeamRole
     since: date

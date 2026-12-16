@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { AthleteAvatar } from "@/components/AthleteAvatar";
 import { Tag } from "@/components/ui/Tag";
 import { BirthdayBadge } from "@/components/BirthdayBadge";
 import { reasonLabel } from "@/lib/reasons";
@@ -72,23 +73,26 @@ export function DailyReportTable({ teamId, players, breakdowns, isToday = false 
           >
             <div style={{ backgroundColor: stripeColor }} />
 
-            <div className="px-3 py-2 min-w-0">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <p className="font-medium text-[var(--text)] truncate">{player.name}</p>
-                {player.is_birthday && <BirthdayBadge label={isToday ? "Сегодня день рождения" : "День рождения"} />}
-              </div>
-              {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{isToday ? "Сегодня день рождения" : "День рождения"}</p>}
-              <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                {player.position && (
-                  <span className="text-[11px] text-[var(--text-faint)]">{player.position}</span>
-                )}
-                {!player.wellness_filled && <Tag color="var(--no-data)">{reasonLabel.no_survey}</Tag>}
-                {player.active_injury && <Tag color="var(--risk)">{reasonLabel.injury}</Tag>}
-                {player.on_period && <Tag color="var(--risk)">Месячные</Tag>}
-                {player.availability === "unavailable" && (
-                  <Tag color="var(--risk)">{reasonLabel.unavailable}</Tag>
-                )}
-                {loadTag && <Tag color={loadTag.color}>{loadTag.label}</Tag>}
+            <div className="flex items-center gap-2 px-3 py-2 min-w-0">
+              <AthleteAvatar athleteId={player.athlete_id} name={player.name} avatarUrl={player.avatar_url} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <p className="font-medium text-[var(--text)] truncate">{player.name || "Спортсмен"}</p>
+                  {player.is_birthday && <BirthdayBadge label={isToday ? "Сегодня день рождения" : "День рождения"} />}
+                </div>
+                {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{isToday ? "Сегодня день рождения" : "День рождения"}</p>}
+                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  {player.position && (
+                    <span className="text-[11px] text-[var(--text-faint)]">{player.position}</span>
+                  )}
+                  {!player.wellness_filled && <Tag color="var(--no-data)">{reasonLabel.no_survey}</Tag>}
+                  {player.active_injury && <Tag color="var(--risk)">{reasonLabel.injury}</Tag>}
+                  {player.on_period && <Tag color="var(--risk)">Месячные</Tag>}
+                  {player.availability === "unavailable" && (
+                    <Tag color="var(--risk)">{reasonLabel.unavailable}</Tag>
+                  )}
+                  {loadTag && <Tag color={loadTag.color}>{loadTag.label}</Tag>}
+                </div>
               </div>
             </div>
 

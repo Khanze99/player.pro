@@ -7,6 +7,7 @@ from ipaddress import ip_address, ip_network
 from pydantic import SecretStr
 from sqladmin.authentication import AuthenticationBackend
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException as FormError
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.middleware.sessions import SessionMiddleware
@@ -48,13 +49,18 @@ async def _check_csrf(request: Request) -> Response | None:
         size = int(request.headers.get("content-length", "-1"))
     except ValueError:
         size = -1
-    if not 0 <= size <= MAX_FORM_BYTES:
+    upload = request.url.path == "/admin/athlete-avatar"
+    limit = settings.avatar_max_upload_bytes + 64 * 1024 if upload else MAX_FORM_BYTES
+    if not 0 <= size <= limit:
         return PlainTextResponse("Форма слишком большая или не указана длина", status_code=413)
     body = await request.body()
-    if len(body) > MAX_FORM_BYTES:
+    if len(body) > limit:
         return PlainTextResponse("Форма слишком большая", status_code=413)
-    form = await request.form()
-    supplied = form.get("csrf")
+    try:
+        async with request.form(max_files=1) as form:
+            supplied = form.get("csrf")
+    except FormError:
+        return PlainTextResponse("Некорректная форма", status_code=400)
     expected = request.session.get("csrf")
     if not isinstance(supplied, str) or not isinstance(expected, str):
         return PlainTextResponse("Обновите страницу формы", status_code=403)

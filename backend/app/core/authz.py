@@ -318,6 +318,51 @@ async def _shares_any_team(db: AsyncSession, a_id: uuid.UUID, b_id: uuid.UUID) -
     return row.first() is not None
 
 
+def can_upload_avatars(actor: User, team: Team, role: TeamRole | None) -> bool:
+    return actor.org_id == team.org_id and (is_org_admin(actor, team.org_id) or role in COACH_ROLES)
+
+
+async def require_avatar_target(
+    db: AsyncSession,
+    actor: User | SystemAdmin,
+    athlete_id: uuid.UUID,
+    *,
+    team_id: uuid.UUID | None = None,
+    org_id: uuid.UUID | None = None,
+) -> User:
+    """Тренер — его команда, admin — команда его клуба, root — выбранная организация."""
+    if isinstance(actor, SystemAdmin):
+        require_system_admin(actor)
+        if org_id is None:
+            raise _forbidden()
+    else:
+        if team_id is None or actor.org_id is None:
+            raise _forbidden()
+        team = await get_team(db, team_id)
+        if not can_upload_avatars(actor, team, await get_team_role(db, actor.id, team_id)):
+            raise _forbidden()
+        org_id = actor.org_id
+
+    stmt = (
+        select(User)
+        .join(TeamMembership, TeamMembership.user_id == User.id)
+        .join(Team, Team.id == TeamMembership.team_id)
+        .where(
+            User.id == athlete_id,
+            User.org_id == org_id,
+            User.status == UserStatus.active,
+            Team.org_id == org_id,
+            TeamMembership.team_role == TeamRole.athlete,
+        )
+    )
+    if team_id is not None:
+        stmt = stmt.where(Team.id == team_id)
+    target = await db.scalar(stmt.limit(1).with_for_update(of=(User, TeamMembership)))
+    if target is None:
+        raise HTTPException(status_code=404, detail="Спортсмен не найден в составе")
+    return target
+
+
 async def ensure_can_view_user_avatar(db: AsyncSession, viewer: User, target_id: uuid.UUID) -> None:
     """Аватар видят: сам человек, admin своей организации, любой одноклубник.
 
@@ -329,6 +374,8 @@ async def ensure_can_view_user_avatar(db: AsyncSession, viewer: User, target_id:
     target = await db.get(User, target_id)
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Пользователь не найден")
+    if viewer.org_id is None or viewer.org_id != target.org_id:
+        raise _forbidden()
     if is_org_admin(viewer, target.org_id):
         return
     if await _shares_any_team(db, viewer.id, target_id):

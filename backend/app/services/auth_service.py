@@ -313,7 +313,7 @@ async def build_me_out(db: AsyncSession, user: User) -> MeOut:
         email=user.email,
         status=user.status,
         created_at=user.created_at,
-        avatar_url=avatar_service.avatar_url(user),
+        avatar_url=avatar_service.avatar_url(user.id, user.avatar_path),
         teams=await _my_memberships(db, user.id),
         terms_accepted=consent_status[PolicyConsentKind.terms].granted,
         health_consent_accepted=consent_status[PolicyConsentKind.health_data].granted,
