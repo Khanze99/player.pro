@@ -1,6 +1,11 @@
 import type ru from './ru';
 
 const es: typeof ru = {
+  birthday: {
+    today: 'Hoy es su cumpleaños',
+    onDate: 'Cumpleaños',
+    person: 'Celebra su cumpleaños: {{name}}',
+  },
   availabilityEditor: {
     title: 'Disponibilidad', medical: 'Médico', coaching: 'Entrenador',
     full: 'Sin restricciones', modified: 'Con restricciones', unavailable: 'No disponible',
@@ -745,16 +750,23 @@ const es: typeof ru = {
     bellUnread: 'Notificaciones, {{count}} sin leer',
     readAll: 'Marcar todo como leído',
     empty: 'No hay notificaciones nuevas',
-    emptyHint: 'Aquí aparecerán los eventos del equipo, recordatorios y alertas sobre los jugadores',
+    emptyHint:
+      'Aquí aparecerán los eventos del equipo, recordatorios y alertas sobre los jugadores',
     error: 'No se pudieron cargar las notificaciones',
     more: 'Mostrar más',
     someone: 'Jugador',
-    invitationStatus: { accepted: 'Aceptada', declined: 'Rechazada', revoked: 'Revocada', expired: 'Caducada' },
+    invitationStatus: {
+      accepted: 'Aceptada',
+      declined: 'Rechazada',
+      revoked: 'Revocada',
+      expired: 'Caducada',
+    },
     group: { today: 'Hoy', yesterday: 'Ayer', earlier: 'Antes' },
     type: {
       athlete_injury: '{{name}} reportó una lesión',
       athlete_illness: '{{name}} reportó malestar',
       athlete_pain: '{{name}} reportó dolor fuerte',
+      athlete_birthday: 'Cumpleaños de deportista',
       athlete_risk: '{{name}} está en zona de riesgo',
       event_created: 'Nuevo evento: {{event}}',
       event_updated: 'Modificado: {{event}}',

@@ -47,7 +47,7 @@ export default async function TeamPage({ params }: { params: Promise<{ teamId: s
         </div>
       </div>
 
-      <DailyReportTable teamId={teamId} players={squad.players} breakdowns={breakdowns} />
+      <DailyReportTable teamId={teamId} players={squad.players} breakdowns={breakdowns} isToday={squad.is_today ?? false} />
 
       <TeamSummaryPanel summary={summary} />
     </div>

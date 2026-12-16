@@ -269,6 +269,7 @@ export interface TeamMember {
 export interface SquadPlayer {
   athlete_id: string;
   name: string;
+  is_birthday?: boolean;
   position: string | null;
   readiness: number | null;
   readiness_zone: 'green' | 'yellow' | 'red' | null;
@@ -291,6 +292,7 @@ export interface SquadPlayer {
 export interface SquadStatus {
   team_id: string;
   date: string;
+  is_today?: boolean;
   players: SquadPlayer[];
 }
 
@@ -619,6 +621,7 @@ export type NotificationType =
   | 'athlete_illness'
   | 'athlete_pain'
   | 'athlete_risk'
+  | 'athlete_birthday'
   | 'event_created'
   | 'event_updated'
   | 'event_cancelled'

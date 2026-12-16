@@ -17,6 +17,7 @@ x-celery-env: &celery-env
   CELERY_RESULT_BACKEND: redis://redis:6379/2
   NIGHTLY_RECALC_ENABLED: "true"
   NIGHTLY_RECALC_HOUR_UTC: "2"
+  BIRTHDAY_NOTIFICATIONS_ENABLED: ${BIRTHDAY_NOTIFICATIONS_ENABLED:-false}
   DEBUG: "false"
 
 services:

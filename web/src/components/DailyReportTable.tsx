@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Tag } from "@/components/ui/Tag";
+import { BirthdayBadge } from "@/components/BirthdayBadge";
 import { reasonLabel } from "@/lib/reasons";
 import { zoneFromNormalized } from "@/lib/wellness";
 import { zoneColorVar } from "@/lib/zone";
@@ -35,9 +36,10 @@ interface Props {
   teamId: string;
   players: SquadPlayer[];
   breakdowns: Record<string, ReadinessBreakdown | null>;
+  isToday?: boolean;
 }
 
-export function DailyReportTable({ teamId, players, breakdowns }: Props) {
+export function DailyReportTable({ teamId, players, breakdowns, isToday = false }: Props) {
   if (players.length === 0) {
     return <p className="text-[var(--text-muted)] py-8 text-center">В команде пока нет игроков.</p>;
   }
@@ -71,7 +73,11 @@ export function DailyReportTable({ teamId, players, breakdowns }: Props) {
             <div style={{ backgroundColor: stripeColor }} />
 
             <div className="px-3 py-2 min-w-0">
-              <p className="font-medium text-[var(--text)] truncate">{player.name}</p>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <p className="font-medium text-[var(--text)] truncate">{player.name}</p>
+                {player.is_birthday && <BirthdayBadge label={isToday ? "Сегодня день рождения" : "День рождения"} />}
+              </div>
+              {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{isToday ? "Сегодня день рождения" : "День рождения"}</p>}
               <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                 {player.position && (
                   <span className="text-[11px] text-[var(--text-faint)]">{player.position}</span>

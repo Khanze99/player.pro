@@ -226,6 +226,7 @@ class NotificationType(str, enum.Enum):
     athlete_illness = "athlete_illness"
     athlete_pain = "athlete_pain"
     athlete_risk = "athlete_risk"
+    athlete_birthday = "athlete_birthday"
     # Спортсмену
     event_created = "event_created"
     event_updated = "event_updated"

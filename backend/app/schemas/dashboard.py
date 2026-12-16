@@ -22,6 +22,7 @@ class SquadPlayerOut(BaseModel):
     athlete_id: uuid.UUID
     name: str
     position: str | None
+    is_birthday: bool = False
     readiness: int | None
     readiness_zone: str | None
     acwr: float | None
@@ -46,6 +47,7 @@ class SquadPlayerOut(BaseModel):
 class SquadStatusOut(BaseModel):
     team_id: uuid.UUID
     date: date_type
+    is_today: bool = True
     players: list[SquadPlayerOut]
 
 

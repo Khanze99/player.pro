@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import calculations as calc
+from app.core.birthdays import is_birthday_on
 from app.models.consent import DataConsent
 from app.models.cycle import CycleLog
 from app.models.enums import (
@@ -23,6 +24,7 @@ from app.models.enums import (
     ConsentScope,
     InjuryStatus,
     TeamRole,
+    UserStatus,
 )
 from app.models.event import Attendance, Event
 from app.models.injury import InjuryRecord
@@ -144,10 +146,11 @@ async def _window_metrics(
 
 
 async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> SquadStatusOut:
+    today = await local_today(db, team_id)
     athletes = await _team_athletes(db, team_id)
     athlete_ids = [athlete_id for athlete_id, _ in athletes]
     if not athlete_ids:
-        return SquadStatusOut(team_id=team_id, date=day, players=[])
+        return SquadStatusOut(team_id=team_id, date=day, is_today=day == today, players=[])
 
     metrics_rows = await db.execute(
         select(DailyMetric).where(DailyMetric.athlete_id.in_(athlete_ids), DailyMetric.date == day)
@@ -155,9 +158,21 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     metrics = {m.athlete_id: m for m in metrics_rows.scalars()}
 
     positions_rows = await db.execute(
-        select(AthleteProfile.user_id, AthleteProfile.position).where(AthleteProfile.user_id.in_(athlete_ids))
+        select(AthleteProfile.user_id, AthleteProfile.position, AthleteProfile.birthdate, User.status)
+        .join(User, User.id == AthleteProfile.user_id)
+        .join(Team, Team.org_id == User.org_id)
+        .where(AthleteProfile.user_id.in_(athlete_ids), Team.id == team_id)
     )
-    positions = dict(positions_rows.all())
+    profiles = positions_rows.all()
+    positions = {user_id: position for user_id, position, _, _ in profiles}
+    birthdays = {
+        user_id
+        for user_id, _, birthdate, user_status in profiles
+        if user_status == UserStatus.active
+        and birthdate is not None
+        and birthdate <= today
+        and is_birthday_on(birthdate, day)
+    }
 
     timelines = await availability_service.load_timelines(db, athlete_ids)
     availability = {
@@ -181,6 +196,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
                 athlete_id=athlete_id,
                 name=name,
                 position=positions.get(athlete_id),
+                is_birthday=athlete_id in birthdays,
                 readiness=metric.readiness if metric else None,
                 readiness_zone=metric.readiness_zone if metric else None,
                 acwr=metric.acwr if metric else None,
@@ -203,7 +219,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     players.sort(
         key=lambda p: (zone_rank.get(p.readiness_zone, 2), p.readiness if p.readiness is not None else 101)
     )
-    return SquadStatusOut(team_id=team_id, date=day, players=players)
+    return SquadStatusOut(team_id=team_id, date=day, is_today=day == today, players=players)
 
 
 def _gauge(

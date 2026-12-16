@@ -7,6 +7,15 @@ interface IconProps {
   size?: number;
 }
 
+export function CakeIcon({ color, size = 24 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={11} width={18} height={10} rx={2} stroke={color} strokeWidth={1.8} />
+      <Path d="M3 15c2 2 4 2 6 0 2 2 4 2 6 0 2 2 4 2 6 0M8 8v3M16 8v3M8 3v2M16 3v2" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 export function HomeIcon({ color, size = 24 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">

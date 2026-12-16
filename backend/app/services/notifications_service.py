@@ -26,7 +26,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core import authz
 from app.core import calculations as calc
+from app.core.birthdays import is_birthday_on
 from app.models.enums import (
     STAFF_ROLES,
     AttendanceStatus,
@@ -42,8 +44,8 @@ from app.models.metric import DailyMetric
 from app.models.notification import Notification
 from app.models.organization import Organization
 from app.models.rpe import RpeEntry
-from app.models.team import TeamMembership
-from app.models.user import User, display_name
+from app.models.team import Team, TeamMembership
+from app.models.user import AthleteProfile, User, display_name
 from app.models.wellness import WellnessEntry
 from app.schemas.notification import (
     NotificationAthleteOut,
@@ -517,6 +519,69 @@ async def send_wellness_reminders(db: AsyncSession, now: datetime | None = None)
     return len(rows)
 
 
+async def send_birthday_notifications(db: AsyncSession, now: datetime | None = None) -> int:
+    """One greeting per staff/athlete/local day; catch up only within that day."""
+    if not settings.birthday_notifications_enabled:
+        return 0
+    now = now or datetime.now(UTC)
+    athlete_membership = (
+        select(TeamMembership.user_id)
+        .join(Team, Team.id == TeamMembership.team_id)
+        .where(
+            TeamMembership.user_id == User.id,
+            TeamMembership.team_role == TeamRole.athlete,
+            Team.org_id == User.org_id,
+        )
+        .exists()
+    )
+    candidates = (
+        await db.execute(
+            select(User.id, User.org_id, AthleteProfile.birthdate, Organization.timezone)
+            .join(AthleteProfile, AthleteProfile.user_id == User.id)
+            .join(Organization, Organization.id == User.org_id)
+            .where(
+                User.status == UserStatus.active, AthleteProfile.birthdate.is_not(None), athlete_membership
+            )
+        )
+    ).all()
+    due = {}
+    for athlete_id, org_id, birthdate, timezone in candidates:
+        local = now.astimezone(_zone(timezone))
+        if local.hour >= 9 and is_birthday_on(birthdate, local.date()):
+            due[athlete_id] = (org_id, local.date())
+    if not due:
+        return 0
+    members = TeamMembership.__table__.alias("birthday_member")
+    recipients = (
+        await db.execute(
+            select(TeamMembership.user_id, TeamMembership.team_id, members.c.user_id)
+            .join(members, members.c.team_id == TeamMembership.team_id)
+            .where(
+                members.c.user_id.in_(list(due)),
+                authz.birthday_recipient_scope(
+                    TeamMembership.user_id, members.c.user_id, TeamMembership.team_id
+                ),
+            )
+            .order_by(TeamMembership.team_id)
+        )
+    ).all()
+    rows = {}
+    for staff_id, team_id, athlete_id in recipients:
+        org_id, day = due[athlete_id]
+        rows.setdefault(
+            (staff_id, athlete_id),
+            _Row(
+                user_id=staff_id,
+                type=NotificationType.athlete_birthday,
+                team_id=team_id,
+                athlete_id=athlete_id,
+                dedup_key=f"birthday:{org_id}:{athlete_id}:{day.isoformat()}",
+            ),
+        )
+    await _insert(db, list(rows.values()))
+    return len(rows)
+
+
 async def cleanup_old(db: AsyncSession, now: datetime | None = None) -> int:
     now = now or datetime.now(UTC)
     result = await db.execute(
@@ -536,6 +601,10 @@ def _visible(user_id: uuid.UUID):
     return and_(
         Notification.user_id == user_id,
         or_(Notification.team_id.is_(None), Notification.team_id.in_(my_teams)),
+        or_(
+            Notification.type != NotificationType.athlete_birthday,
+            authz.birthday_recipient_scope(user_id, Notification.athlete_id, Notification.team_id),
+        ),
     )
 
 

@@ -36,6 +36,8 @@ export function notificationText(n: AppNotification): { title: string; body?: st
   const event = n.event ? n.event.title || eventTypeLabel[n.event.type] || "Событие" : "";
   const when = n.event ? fmtEvent(n.event.planned_start) : undefined;
   switch (n.type) {
+    case "athlete_birthday":
+      return { title: "День рождения спортсмена", body: `Именинник: ${name}` };
     case "athlete_injury":
       return { title: `${name}: отмечена травма` };
     case "athlete_illness":

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useMyTeams, useSquadStatus } from '@/api/hooks';
 import type { SquadPlayer } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
+import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { RefreshableScroll } from '@/components/PullToRefresh';
 import { Screen } from '@/components/Screen';
 import { StatTile } from '@/components/StatTile';
@@ -32,7 +33,7 @@ function availabilityColor(status: SquadPlayer['availability'], th: Theme): stri
   }
 }
 
-function PlayerRow({ player, last }: { player: SquadPlayer; last: boolean }) {
+export function PlayerRow({ player, last, isToday = true }: { player: SquadPlayer; last: boolean; isToday?: boolean }) {
   const th = useTheme();
   const rowStyles = useStyles(makeRowStyles);
   const { t } = useTranslation();
@@ -60,9 +61,15 @@ function PlayerRow({ player, last }: { player: SquadPlayer; last: boolean }) {
         </Text>
       </View>
       <View style={rowStyles.main}>
-        <Text style={rowStyles.name} numberOfLines={1}>
-          {player.name}
-        </Text>
+        <View style={rowStyles.nameRow}>
+          <Text style={rowStyles.name} numberOfLines={1}>
+            {player.name}
+          </Text>
+          {player.is_birthday ? <BirthdayBadge today={isToday} /> : null}
+        </View>
+        {player.is_birthday ? (
+          <Text style={rowStyles.birthday}>{t(isToday ? 'birthday.today' : 'birthday.onDate')}</Text>
+        ) : null}
         {flags.length > 0 ? (
           <View style={rowStyles.flags}>
             {flags.map(({ label, color }) => (
@@ -140,7 +147,7 @@ export function CoachHome() {
         {players.length > 0 ? (
           <View style={styles.list}>
             {players.map((player, i) => (
-              <PlayerRow key={player.athlete_id} player={player} last={i === players.length - 1} />
+              <PlayerRow key={player.athlete_id} player={player} last={i === players.length - 1} isToday={squad.data?.is_today ?? true} />
             ))}
           </View>
         ) : (
@@ -215,8 +222,10 @@ const makeRowStyles = (th: Theme) => StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontFamily: th.font.display, fontSize: 15 },
-  main: { flex: 1, gap: 3 },
-  name: { fontFamily: th.font.semibold, fontSize: 15, color: th.text },
+  main: { flex: 1, minWidth: 0, gap: 3 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  name: { fontFamily: th.font.semibold, fontSize: 15, color: th.text, flexShrink: 1 },
+  birthday: { fontFamily: th.font.medium, fontSize: 11, color: th.brandOn },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   flag: { fontFamily: th.font.semibold, fontSize: 10, letterSpacing: 0.8 },
   side: { alignItems: 'flex-end', gap: 6 },

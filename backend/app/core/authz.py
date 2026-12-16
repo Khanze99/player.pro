@@ -19,6 +19,7 @@ from app.models.enums import (
     ConsentScope,
     GlobalRole,
     TeamRole,
+    UserStatus,
 )
 from app.models.event import Event
 from app.models.invitation import Invitation
@@ -81,6 +82,41 @@ async def require_team_member(db: AsyncSession, user: User, team_id: uuid.UUID) 
 
 async def require_team_staff(db: AsyncSession, user: User, team_id: uuid.UUID) -> TeamRole | None:
     return await require_team_role(db, user, team_id, STAFF_ROLES)
+
+
+def birthday_recipient_scope(
+    viewer_id: uuid.UUID | ColumnElement,
+    athlete_id: uuid.UUID | ColumnElement,
+    team_id: uuid.UUID | ColumnElement,
+) -> ColumnElement[bool]:
+    """Current same-tenant staff/athlete membership, including notification reads."""
+    staff = TeamMembership.__table__.alias("birthday_staff")
+    athlete = TeamMembership.__table__.alias("birthday_athlete")
+    viewer = User.__table__.alias("birthday_viewer")
+    target = User.__table__.alias("birthday_target")
+    team = Team.__table__.alias("birthday_team")
+    return (
+        select(staff.c.user_id)
+        .select_from(
+            staff.join(athlete, athlete.c.team_id == staff.c.team_id)
+            .join(team, team.c.id == staff.c.team_id)
+            .join(viewer, viewer.c.id == staff.c.user_id)
+            .join(target, target.c.id == athlete.c.user_id)
+        )
+        .where(
+            staff.c.user_id == viewer_id,
+            athlete.c.user_id == athlete_id,
+            team.c.id == team_id,
+            staff.c.team_role.in_(STAFF_ROLES),
+            athlete.c.team_role == TeamRole.athlete,
+            viewer.c.status == UserStatus.active,
+            target.c.status == UserStatus.active,
+            viewer.c.org_id == team.c.org_id,
+            target.c.org_id == team.c.org_id,
+            viewer.c.id != target.c.id,
+        )
+        .exists()
+    )
 
 
 async def require_team_coach(db: AsyncSession, user: User, team_id: uuid.UUID) -> TeamRole | None:

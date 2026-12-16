@@ -25,6 +25,13 @@ async def _wellness_reminders() -> dict:
     return {"candidates": sent}
 
 
+async def _birthdays() -> dict:
+    async with runtime.session_factory()() as db:
+        sent = await notifications_service.send_birthday_notifications(db)
+        await db.commit()
+    return {"candidates": sent}
+
+
 async def _cleanup() -> dict:
     async with runtime.session_factory()() as db:
         deleted = await notifications_service.cleanup_old(db)
@@ -44,6 +51,13 @@ def rpe_reminders() -> dict:
 )
 def wellness_reminders() -> dict:
     return runtime.run_async(_wellness_reminders())
+
+
+@celery_app.task(
+    name="app.tasks.notification_tasks.birthdays", autoretry_for=(OperationalError,), max_retries=3
+)
+def birthdays() -> dict:
+    return runtime.run_async(_birthdays())
 
 
 @celery_app.task(name="app.tasks.notification_tasks.cleanup")

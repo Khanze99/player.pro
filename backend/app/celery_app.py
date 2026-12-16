@@ -48,6 +48,10 @@ _beat_schedule: dict = {
         "task": "app.tasks.notification_tasks.wellness_reminders",
         "schedule": crontab(minute="*/15"),
     },
+    "notifications-birthdays": {
+        "task": "app.tasks.notification_tasks.birthdays",
+        "schedule": crontab(minute="*/15"),
+    },
     "notifications-cleanup": {
         "task": "app.tasks.notification_tasks.cleanup",
         "schedule": crontab(hour=3, minute=30),

@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     rpe_reminder_delay_min: int = 30
     rpe_reminder_window_hours: int = 6
     notification_retention_days: int = 90
+    # Включать после обновления клиентов: старый web не знает новый тип уведомления.
+    birthday_notifications_enabled: bool = False
 
     # Celery: пересчёт DailyMetric в отдельном воркере (docs/plan-celery-recalc.md).
     # Тот же Redis, что и OTP, но другие логические БД (OTP — /0).

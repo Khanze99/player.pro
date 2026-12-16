@@ -1,6 +1,7 @@
 import type ru from './ru';
 
 const en: typeof ru = {
+  birthday: { today: 'Birthday today', onDate: 'Birthday', person: 'Celebrating: {{name}}' },
   availabilityEditor: {
     title: 'Availability', medical: 'Doctor', coaching: 'Coach',
     full: 'Unrestricted', modified: 'Modified participation', unavailable: 'Unavailable',
@@ -749,18 +750,24 @@ const en: typeof ru = {
     error: 'Could not load notifications',
     more: 'Show more',
     someone: 'Player',
-    invitationStatus: { accepted: 'Accepted', declined: 'Declined', revoked: 'Revoked', expired: 'Expired' },
+    invitationStatus: {
+      accepted: 'Accepted',
+      declined: 'Declined',
+      revoked: 'Revoked',
+      expired: 'Expired',
+    },
     group: { today: 'Today', yesterday: 'Yesterday', earlier: 'Earlier' },
     type: {
       athlete_injury: '{{name}} reported an injury',
       athlete_illness: '{{name}} reported feeling unwell',
       athlete_pain: '{{name}} reported severe pain',
+      athlete_birthday: 'Athlete birthday',
       athlete_risk: '{{name}} is at risk',
       event_created: 'New event: {{event}}',
       event_updated: 'Changed: {{event}}',
       event_cancelled: 'Cancelled: {{event}}',
       rpe_reminder: 'Rate your load: {{event}}',
-      wellness_reminder: 'Fill in today\'s wellness check',
+      wellness_reminder: "Fill in today's wellness check",
       availability_changed: 'Your availability status has changed',
       team_invitation: 'Invitation to “{{organization}}”',
     },

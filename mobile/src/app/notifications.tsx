@@ -11,6 +11,7 @@ import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications 
 import { useIncomingInvitations } from '@/api/incomingInvitations';
 import type { AppNotification } from '@/api/types';
 import { BellIcon, CloseIcon } from '@/components/Icons';
+import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { RefreshableScroll } from '@/components/PullToRefresh';
 import { Screen } from '@/components/Screen';
 import { MicroLabel, ScreenTitle } from '@/components/Typography';
@@ -35,6 +36,7 @@ function targetOf(n: AppNotification): Href | null {
     case 'athlete_illness':
     case 'athlete_pain':
     case 'athlete_risk':
+    case 'athlete_birthday':
       return n.athlete ? { pathname: '/athlete/[id]', params: { id: n.athlete.id, name: n.athlete.name } } : null;
     case 'event_created':
     case 'event_updated':
@@ -91,6 +93,8 @@ export default function Notifications() {
     const eventName = n.event ? n.event.title || t(`calendar.types.${n.event.type}`) : '';
     const when = n.event ? fmtEvent(n.event.planned_start) : '';
     switch (n.type) {
+      case 'athlete_birthday':
+        return { title: t('notifications.type.athlete_birthday'), body: t('birthday.person', { name }) };
       case 'athlete_risk':
         return {
           title: t('notifications.type.athlete_risk', { name }),
@@ -199,6 +203,7 @@ export default function Notifications() {
                         accessibilityRole="button"
                       >
                         <View style={[styles.accent, { backgroundColor: accentOf(n, th) }]} />
+                        {n.type === 'athlete_birthday' ? <View style={{ marginRight: spacing.s }}><BirthdayBadge today={false} /></View> : null}
                         <View style={styles.rowMain}>
                           <Text style={[styles.rowTitle, !unread && styles.rowTitleRead]} numberOfLines={2}>
                             {title}

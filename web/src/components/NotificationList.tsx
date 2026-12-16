@@ -3,6 +3,7 @@
 // Строки уведомлений: общие для выпадашки в навбаре и страницы /notifications.
 
 import Link from "next/link";
+import { BirthdayBadge } from "@/components/BirthdayBadge";
 
 import {
   fmtNotificationTime,
@@ -31,6 +32,7 @@ export function NotificationRows({
               className="mt-0.5 w-[3px] self-stretch rounded-full flex-none"
               style={{ backgroundColor: notificationAccent(n) }}
             />
+            {n.type === "athlete_birthday" && <BirthdayBadge />}
             <div className="flex-1 min-w-0">
               <p
                 className={`text-sm leading-snug ${unread ? "font-semibold text-[var(--text)]" : "text-[var(--text-muted)]"}`}

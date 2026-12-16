@@ -1,4 +1,9 @@
 export default {
+  birthday: {
+    today: 'Сегодня день рождения',
+    onDate: 'День рождения',
+    person: 'Именинник: {{name}}',
+  },
   availabilityEditor: {
     title: 'Доступность', medical: 'Врач', coaching: 'Тренер',
     full: 'Без ограничений', modified: 'С ограничениями', unavailable: 'Недоступен',
@@ -755,6 +760,7 @@ export default {
       athlete_illness: '{{name}}: отмечено недомогание',
       athlete_pain: '{{name}}: отмечена сильная боль',
       athlete_risk: '{{name}} в зоне риска',
+      athlete_birthday: 'День рождения спортсмена',
       event_created: 'Новое событие: {{event}}',
       event_updated: 'Изменено: {{event}}',
       event_cancelled: 'Отменено: {{event}}',
