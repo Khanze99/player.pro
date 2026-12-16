@@ -516,6 +516,7 @@ const en: typeof ru = {
     bodyMetricsHint: 'Coaches and physicians on your team can see your height, weight and weight goal.',
     changePhoto: 'Change photo',
     removePhoto: 'Remove photo',
+    photoPickerError: 'Could not open the photo library. Please try again.',
     photoError: 'Could not upload the photo',
     photoTooLarge: 'Photo is over 5 MB — pick another',
     photoFormat: 'Unsupported format — pick a JPEG or PNG',

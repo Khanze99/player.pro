@@ -3,7 +3,6 @@
 // выход. Приглашение в клуб доступно админу и тренерам своих команд.
 
 import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -29,6 +28,7 @@ import { getRefreshToken, session } from '@/auth/session';
 import { TeamBadge } from '@/components/TeamBadge';
 import { Field } from '@/components/Field';
 import { ChevronIcon } from '@/components/Icons';
+import { pickProfilePhoto } from '@/components/pickProfilePhoto';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { useToast } from '@/components/Toast';
@@ -222,16 +222,8 @@ export default function Profile() {
   };
 
   const pickAvatar = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.9,
-    });
-    if (res.canceled) return;
-    const asset = res.assets[0];
+    const asset = await pickProfilePhoto(() => toast(t('profile.photoPickerError')));
+    if (!asset) return;
     // Бэкенд принимает только JPEG/PNG/WEBP. quality<1 на iOS уже отдаёт JPEG;
     // HEIC/HEIF или отсутствие типа — подменяем на image/jpeg, иначе Pillow не прочтёт.
     const ok = asset.mimeType && ['image/jpeg', 'image/png', 'image/webp'].includes(asset.mimeType);
@@ -286,7 +278,7 @@ export default function Profile() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <ScreenTitle>{t('profile.title')}</ScreenTitle>
           <TeamBadge showPersonal />

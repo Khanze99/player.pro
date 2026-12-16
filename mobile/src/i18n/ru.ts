@@ -519,6 +519,7 @@ export default {
     bodyMetricsHint: 'Рост, вес и цель видят тренеры и врачи вашей команды.',
     changePhoto: 'Изменить фото',
     removePhoto: 'Удалить фото',
+    photoPickerError: 'Не удалось открыть галерею. Попробуйте ещё раз.',
     photoError: 'Не удалось загрузить фото',
     photoTooLarge: 'Фото больше 5 МБ — выберите другое',
     photoFormat: 'Такой формат не подходит — выберите JPEG или PNG',
