@@ -868,6 +868,12 @@ export default {
     mediaCredit: 'Изображения: Gym Visual',
     targetLabel: 'Цель',
     bodyPartLabel: 'Зона',
+    trainingTypeLabel: 'Тип упражнений',
+    trainingType: { preactivation: 'Преактивация', general_fitness: 'ОФП' },
+    trainingTypeHint: {
+      preactivation: 'Активация мышц и стабилизация перед нагрузкой. Объём и интенсивность задаёт тренер.',
+      general_fitness: 'Общая физическая подготовка: сила, выносливость и координация.',
+    },
     secondaryLabel: 'Также работают',
     stepsLabel: 'Техника',
     historyLabel: 'Мои результаты',

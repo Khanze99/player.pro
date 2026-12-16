@@ -45,6 +45,7 @@ import type {
   WellnessPayload,
   Exercise,
   ExerciseBodyPart,
+  ExerciseTrainingType,
   ExerciseFacets,
   ExerciseHistory,
   ExercisePage,
@@ -586,6 +587,7 @@ const EXERCISE_PAGE = 50;
 
 export interface ExerciseFilter {
   query: string;
+  trainingType?: ExerciseTrainingType | null;
   bodyPart: ExerciseBodyPart | null;
   equipment: string | null;
   lang: string;
@@ -603,6 +605,7 @@ export const useExerciseSearch = (filter: ExerciseFilter) =>
       });
       const q = filter.query.trim();
       if (q.length >= 2) params.set('q', q);
+      if (filter.trainingType) params.set('training_type', filter.trainingType);
       if (filter.bodyPart) params.set('body_part', filter.bodyPart);
       if (filter.equipment) params.set('equipment', filter.equipment);
       return api<ExercisePage>(`/exercises?${params.toString()}`);

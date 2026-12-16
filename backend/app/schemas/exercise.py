@@ -10,6 +10,7 @@ from datetime import date as date_type
 
 from pydantic import BaseModel, Field, computed_field
 
+from app.core.exercise_catalog import ExerciseTrainingType, training_types_for
 from app.models.enums import ExerciseBodyPart, WorkoutItemMode
 
 SEARCH_MIN_LENGTH = 2
@@ -31,6 +32,13 @@ class ExerciseShortOut(BaseModel):
     equipment: str
     target: str
     image_path: str | None = Field(default=None, exclude=True)
+    source: str | None = Field(default=None, exclude=True)
+    external_id: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def training_types(self) -> list[ExerciseTrainingType]:
+        return training_types_for(self.source, self.external_id)
 
     @computed_field
     @property
@@ -70,6 +78,7 @@ class ExerciseFacetsOut(BaseModel):
 
     body_parts: list[FacetValue]
     equipment: list[FacetValue]
+    training_types: list[FacetValue]
 
 
 class HistorySetOut(BaseModel):

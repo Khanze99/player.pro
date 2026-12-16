@@ -106,6 +106,12 @@ export default function ExerciseCard() {
             ) : null}
 
             <View style={styles.facts}>
+              {(ex.training_types?.length ?? 0) > 0 ? (
+                <Fact
+                  label={t('exercise.trainingTypeLabel')}
+                  value={ex.training_types!.map((kind) => t(`exercise.trainingType.${kind}`)).join(' · ')}
+                />
+              ) : null}
               <Fact label={t('exercise.targetLabel')} value={muscleLabel(ex.target, t)} />
               <Fact label={t('exercise.bodyPartLabel')} value={t(`exercise.bodyPart.${ex.body_part}`)} />
               <Fact label={t('exercise.equipmentLabel')} value={equipmentLabel(ex.equipment, t)} />

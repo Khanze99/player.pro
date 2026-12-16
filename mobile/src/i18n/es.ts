@@ -875,6 +875,12 @@ const es: typeof ru = {
     mediaCredit: 'Imágenes: Gym Visual',
     targetLabel: 'Objetivo',
     bodyPartLabel: 'Zona',
+    trainingTypeLabel: 'Tipo de ejercicio',
+    trainingType: { preactivation: 'Preactivación', general_fitness: 'Preparación física general' },
+    trainingTypeHint: {
+      preactivation: 'Activación muscular y estabilidad antes del esfuerzo. El entrenador define el volumen y la intensidad.',
+      general_fitness: 'Preparación física general: fuerza, resistencia y coordinación.',
+    },
     secondaryLabel: 'También trabaja',
     stepsLabel: 'Técnica',
     historyLabel: 'Mis resultados',

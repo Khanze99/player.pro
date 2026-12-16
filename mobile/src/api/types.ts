@@ -670,12 +670,15 @@ export type ExerciseBodyPart =
   | 'upper_legs'
   | 'waist';
 
+export type ExerciseTrainingType = 'preactivation' | 'general_fitness';
+
 export interface ExerciseShort {
   id: string;
   name_ru: string;
   name_en: string;
   name_es: string;
   body_part: ExerciseBodyPart;
+  training_types?: ExerciseTrainingType[];
   equipment: string;
   target: string;
   has_image: boolean;
@@ -704,6 +707,7 @@ export interface FacetValue {
 export interface ExerciseFacets {
   body_parts: FacetValue[];
   equipment: FacetValue[];
+  training_types?: FacetValue[];
 }
 
 export type WorkoutItemMode = 'reps' | 'time';

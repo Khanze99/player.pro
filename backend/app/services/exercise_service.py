@@ -15,11 +15,13 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import settings
-from app.models.enums import ExerciseBodyPart
+from app.core.exercise_catalog import ExerciseTrainingType, training_type_ids
+from app.models.enums import ExerciseBodyPart, ExerciseSource
 from app.models.exercise import Exercise
 from app.schemas.exercise import ExerciseFacetsOut, ExercisePage, ExerciseShortOut, FacetValue
 
@@ -64,6 +66,13 @@ async def get_or_404(db: AsyncSession, exercise_id: UUID) -> Exercise:
     return exercise
 
 
+def _training_type_condition(training_type: ExerciseTrainingType) -> ColumnElement[bool]:
+    return and_(
+        Exercise.source == ExerciseSource.exercises_dataset,
+        Exercise.external_id.in_(sorted(training_type_ids(training_type))),
+    )
+
+
 async def search(
     db: AsyncSession,
     *,
@@ -73,6 +82,7 @@ async def search(
     lang: str,
     limit: int,
     offset: int,
+    training_type: ExerciseTrainingType | None = None,
 ) -> ExercisePage:
     """ILIKE по трём языкам сразу: пользователь может искать и по-английски.
     1324 строки, последовательный скан дешевле, чем pg_trgm. Сортировка: сначала
@@ -85,6 +95,8 @@ async def search(
         pattern = f"%{needle}%"
         conditions.append(or_(*(col.ilike(pattern, escape="\\") for col in _NAME_COLUMNS.values())))
         order.append(case((name_col.ilike(f"{needle}%", escape="\\"), 0), else_=1))
+    if training_type is not None:
+        conditions.append(_training_type_condition(training_type))
     if body_part is not None:
         conditions.append(Exercise.body_part == body_part)
     if equipment:
@@ -111,8 +123,20 @@ async def facets(db: AsyncSession) -> ExerciseFacetsOut:
         )
         return [FacetValue(value=str(value), count=count) for value, count in rows]
 
+    type_counts = (
+        await db.execute(
+            select(
+                *(func.count().filter(_training_type_condition(kind)) for kind in ExerciseTrainingType)
+            ).select_from(Exercise)
+        )
+    ).one()
     return ExerciseFacetsOut(
-        body_parts=await _count(Exercise.body_part), equipment=await _count(Exercise.equipment)
+        body_parts=await _count(Exercise.body_part),
+        equipment=await _count(Exercise.equipment),
+        training_types=[
+            FacetValue(value=kind.value, count=count)
+            for kind, count in zip(ExerciseTrainingType, type_counts, strict=True)
+        ],
     )
 
 

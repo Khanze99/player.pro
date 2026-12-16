@@ -870,6 +870,12 @@ const en: typeof ru = {
     mediaCredit: 'Images: Gym Visual',
     targetLabel: 'Target',
     bodyPartLabel: 'Area',
+    trainingTypeLabel: 'Exercise type',
+    trainingType: { preactivation: 'Pre-activation', general_fitness: 'General conditioning' },
+    trainingTypeHint: {
+      preactivation: 'Muscle activation and stability before exercise. The coach sets volume and intensity.',
+      general_fitness: 'General physical preparation: strength, endurance and coordination.',
+    },
     secondaryLabel: 'Also works',
     stepsLabel: 'Technique',
     historyLabel: 'My results',

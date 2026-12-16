@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 
 from app.api.deps import CurrentUser, DbSession, require_workouts_enabled
+from app.core.exercise_catalog import ExerciseTrainingType
 from app.models.enums import ExerciseBodyPart
 from app.schemas.exercise import (
     HISTORY_LIMIT_MAX,
@@ -27,13 +28,21 @@ async def search_exercises(
     db: DbSession,
     q: str | None = Query(default=None, min_length=SEARCH_MIN_LENGTH, max_length=100),
     body_part: ExerciseBodyPart | None = None,
+    training_type: ExerciseTrainingType | None = None,
     equipment: str | None = Query(default=None, max_length=64),
     lang: Literal["ru", "en", "es"] = "ru",
     limit: int = Query(default=PAGE_LIMIT_DEFAULT, ge=1, le=PAGE_LIMIT_MAX),
     offset: int = Query(default=0, ge=0),
 ):
     return await exercise_service.search(
-        db, q=q, body_part=body_part, equipment=equipment, lang=lang, limit=limit, offset=offset
+        db,
+        q=q,
+        body_part=body_part,
+        training_type=training_type,
+        equipment=equipment,
+        lang=lang,
+        limit=limit,
+        offset=offset,
     )
 
 
