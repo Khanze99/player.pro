@@ -5,7 +5,12 @@ import pytest
 from app.config import Settings, settings
 from tests.conftest import register_user
 
-FLAGS = ("feature_cycle_enabled", "feature_nutrition_enabled", "feature_workouts_enabled")
+FLAGS = (
+    "feature_cycle_enabled",
+    "feature_nutrition_enabled",
+    "feature_workouts_enabled",
+    "feature_voice_enabled",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +28,7 @@ async def test_features_all_off(client):
     user = await register_user(client, "flags@example.com")
     resp = await client.get("/api/v1/features", headers=user["headers"])
     assert resp.status_code == 200
-    assert resp.json() == {"cycle": False, "nutrition": False, "workouts": False}
+    assert resp.json() == {"cycle": False, "nutrition": False, "workouts": False, "voice": False}
 
 
 async def test_features_reflect_config(client, monkeypatch):

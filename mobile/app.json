@@ -64,7 +64,12 @@
       ],
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      ["expo-audio", {
+        "microphonePermission": "Микрофон нужен для голосового заполнения опроса и оценки нагрузки.",
+        "enableBackgroundPlayback": false,
+        "enableBackgroundRecording": false
+      }]
     ],
     "experiments": {
       "typedRoutes": true,

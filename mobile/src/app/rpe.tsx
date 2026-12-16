@@ -8,10 +8,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { ApiError } from '@/api/client';
-import { todayISO, useRpeSessions, useSubmitRpe } from '@/api/hooks';
+import { todayISO, useFeatures, useRpeSessions, useSubmitRpe } from '@/api/hooks';
 import { sessionLabel } from '@/api/sessions';
 import type { RpeSession } from '@/api/types';
 import { Button } from '@/components/Button';
+import { VoiceInput } from '@/components/VoiceInput';
 import { OptionChips } from '@/components/OptionChips';
 import { ScaleBar } from '@/components/ScaleBar';
 import { Screen } from '@/components/Screen';
@@ -26,6 +27,7 @@ export default function Rpe() {
   const router = useRouter();
   const toast = useToast((s) => s.show);
   const submit = useSubmitRpe();
+  const features = useFeatures();
   // Из выполнения тренировки (workout-run.tsx): событие и фактическая длительность
   const params = useLocalSearchParams<{ eventId?: string; duration?: string }>();
   const factDuration = Number(params.duration);
@@ -113,6 +115,17 @@ export default function Rpe() {
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenTitle style={{ marginBottom: spacing.xl }}>{t('rpe.title')}</ScreenTitle>
+        {features.data?.voice && (
+          <VoiceInput
+            key={eventId}
+            form="rpe"
+            onApply={(draft) => {
+              if (draft.exertion != null) setExertion(draft.exertion);
+              if (draft.performance != null) setPerformance(draft.performance);
+              if (draft.duration_min != null) setDuration(draft.duration_min);
+            }}
+          />
+        )}
 
         <ScaleBar
           label={t('rpe.exertion')}

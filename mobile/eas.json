@@ -5,6 +5,14 @@
       "developmentClient": true,
       "distribution": "internal"
     },
+    "voice-preview": {
+      "extends": "preview",
+      "env": { "EXPO_PUBLIC_API_URL": "https://app.player-pro.ru" }
+    },
+    "voice-production": {
+      "extends": "production",
+      "env": { "EXPO_PUBLIC_API_URL": "https://app.player-pro.ru" }
+    },
     "preview": {
       "distribution": "internal",
       "autoIncrement": true,

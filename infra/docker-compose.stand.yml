@@ -98,7 +98,12 @@ services:
   api:
     build: ../backend
     image: playerpro-backend
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      FEATURE_VOICE_ENABLED: ${FEATURE_VOICE_ENABLED:-false}
+      VOICE_API_KEY: ${VOICE_API_KEY:-}
+      VOICE_FOLDER_ID: ${VOICE_FOLDER_ID:-}
+      VOICE_REQUESTS_PER_HOUR: ${VOICE_REQUESTS_PER_HOUR:-6}
     volumes:
 
       # Гербы организаций: пересобираются вместе с образом, поэтому живут в томе,

@@ -55,7 +55,8 @@ async function rawRequest(path: string, init: RequestInit): Promise<Response> {
   // Без таймаута недоступный хост даёт ~75 с TCP-ретраев: экран стоит без ошибки,
   // и это выглядит как «приложение не переключает экран», а не как отказ сети.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = path.startsWith('/voice/parse/') ? 45_000 : REQUEST_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeout);
   try {
     return await fetch(`${API_URL}/api/v1${path}`, { ...init, signal: controller.signal });
   } catch (e) {

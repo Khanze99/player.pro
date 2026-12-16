@@ -17,6 +17,7 @@ class FeaturesOut(BaseModel):
     cycle: bool
     nutrition: bool
     workouts: bool
+    voice: bool
 
 
 @router.get("", response_model=FeaturesOut)
@@ -25,4 +26,5 @@ async def features(user: CurrentUser):
         cycle=settings.feature_cycle_enabled,
         nutrition=settings.feature_nutrition_enabled,
         workouts=settings.feature_workouts_enabled,
+        voice=settings.voice_ready,
     )

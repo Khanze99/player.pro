@@ -25,6 +25,8 @@ import {
 } from '@/api/hooks';
 import type { InjuryType, PainPoint, RecoveryMethod, SymptomType } from '@/api/types';
 import { BodyMap } from '@/components/BodyMap';
+import { VoiceInput } from '@/components/VoiceInput';
+import { mergePoints } from '@/components/voice';
 import { Button } from '@/components/Button';
 import { OptionChips } from '@/components/OptionChips';
 import { PainLevelScale } from '@/components/PainLevelScale';
@@ -85,6 +87,7 @@ export default function Wellness() {
   const [restingHr, setRestingHr] = useState('');
   const [weight, setWeight] = useState('');
   const [painPoints, setPainPoints] = useState<PainPoint[]>([]);
+  const [mapVersion, setMapVersion] = useState(0);
   const [injury, setInjury] = useState(false);
   const [injuryType, setInjuryType] = useState<InjuryType | null>(null);
   const [injuryDetails, setInjuryDetails] = useState('');
@@ -164,6 +167,28 @@ export default function Wellness() {
           </View>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {features.data?.voice && Platform.OS !== 'web' && (
+            <VoiceInput
+              form="wellness"
+              onApply={(draft) => {
+                if (draft.sleep_quality != null) setSleep(draft.sleep_quality);
+                if (draft.sleep_hours != null) setSleepHours(draft.sleep_hours);
+                if (draft.energy != null) setEnergy(draft.energy);
+                if (draft.mood != null) setMood(draft.mood);
+                if (draft.soreness != null) setSoreness(draft.soreness);
+                if (draft.stress != null) setStress(draft.stress);
+                if (draft.resting_hr != null) setRestingHr(String(draft.resting_hr));
+                if (draft.comment) setComment(draft.comment);
+                if (draft.recovery_methods?.length) {
+                  setRecoveryMethods([...new Set([...recoveryMethods, ...draft.recovery_methods])]);
+                }
+                if (draft.pain_points?.length) {
+                  setPainPoints(mergePoints(painPoints, draft.pain_points));
+                  setMapVersion((v) => v + 1);
+                }
+              }}
+            />
+          )}
           <ScaleBar
             label={t('wellness.sleep')}
             lowLabel={t('wellness.sleepLow')}
@@ -201,7 +226,12 @@ export default function Wellness() {
           />
 
           <MicroLabel style={styles.section}>{t('wellness.painMapTitle')}</MicroLabel>
-          <BodyMap value={painPoints} onChange={setPainPoints} severity={soreness ?? 5} />
+          <BodyMap
+            key={mapVersion}
+            value={painPoints}
+            onChange={setPainPoints}
+            severity={soreness ?? 5}
+          />
           {painMapRequired && painPoints.length === 0 && (
             <Text style={styles.requiredHint}>{t('wellness.painMapRequired')}</Text>
           )}

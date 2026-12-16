@@ -28,7 +28,10 @@ async def limit_public_request(request: Request, namespace: str) -> None:
             peer = str(ip_address(request.headers.get("x-real-ip", peer)))
     except ValueError:
         pass
-    key = f"public:{namespace}:{hash_token(peer)}"
+    await limit_hourly(f"public:{namespace}:{hash_token(peer)}", settings.public_requests_per_hour)
+
+
+async def limit_hourly(key: str, maximum: int) -> None:
     if settings.otp_store == "memory":
         count, expiry = _memory_limits.get(key, (0, 0.0))
         if expiry <= time.monotonic():
@@ -44,5 +47,5 @@ async def limit_public_request(request: Request, namespace: str) -> None:
                 1,
                 key,
             )
-    if count > settings.public_requests_per_hour:
+    if count > maximum:
         raise HTTPException(status_code=429, detail="Слишком много запросов. Попробуйте позже.")

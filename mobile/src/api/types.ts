@@ -527,6 +527,7 @@ export type FoodCategory =
 export type CustomFoodKind = 'homemade' | 'new_product' | 'restaurant' | 'other';
 
 export interface Features {
+  voice?: boolean;
   cycle: boolean;
   nutrition: boolean;
   /** Конструктор тренировок (docs/plan-workout-builder.md). Старый бэкенд поля не знает. */

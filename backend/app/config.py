@@ -83,6 +83,18 @@ class Settings(BaseSettings):
     # Конструктор тренировок (docs/plan-workout-builder.md): флаг выкатки, не пейволл.
     # Справочник упражнений им не закрывается.
     feature_workouts_enabled: bool = False
+    feature_voice_enabled: bool = False
+    voice_api_key: SecretStr = SecretStr("")
+    voice_folder_id: str = ""
+    voice_requests_per_hour: int = Field(default=6, ge=1, le=100)
+
+    @property
+    def voice_ready(self) -> bool:
+        return bool(
+            self.feature_voice_enabled
+            and self.voice_api_key.get_secret_value().strip()
+            and self.voice_folder_id.strip()
+        )
 
     # Ночной пересчёт DailyMetric. Прогон ставит Celery Beat (сервис `beat`);
     # nightly_recalc_enabled=false — периодическая задача не регистрируется в расписании.
