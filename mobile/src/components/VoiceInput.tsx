@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { AppState, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { api, ApiError, API_URL } from '@/api/client';
-import type { AppLocale } from '@/i18n';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
 import { OutlineButton } from './OutlineButton';
@@ -14,8 +13,6 @@ import { type Draft, VoiceBuffer, voiceLanguage, voiceRequest } from './voice';
 type Props = { form: 'wellness' | 'rpe'; onApply: (draft: Draft) => void };
 type Result = { transcript: string; draft: Draft; performance_suggestion?: number };
 type Stage = 'notice' | 'starting' | 'recording' | 'ready' | 'sending' | 'preview' | 'error';
-
-const languages = { ru: 'Русский', en: 'English', es: 'Español' } as const;
 
 function VoiceAction({
   title,
@@ -103,7 +100,7 @@ export function VoiceInput(props: Props) {
 function Recorder({ form, onApply, close }: Props & { close: () => void }) {
   const th = useTheme();
   const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState(() => voiceLanguage(i18n.resolvedLanguage));
+  const language = voiceLanguage(i18n.resolvedLanguage ?? i18n.language);
   const [stage, setStage] = useState<Stage>('notice');
   const [seconds, setSeconds] = useState(0);
   const [level, setLevel] = useState(0);
@@ -243,36 +240,6 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
                   ? result?.transcript
                   : t(`voice.${stage}`)}
             </Text>
-            {stage === 'notice' && (
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 16, flexWrap: 'wrap' }}>
-                {(Object.keys(languages) as AppLocale[]).map((code) => (
-                  <Pressable
-                    key={code}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: language === code }}
-                    onPress={() => setLanguage(code)}
-                    style={{
-                      flexGrow: 1,
-                      paddingHorizontal: 10,
-                      minHeight: 44,
-                      borderRadius: 22,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      backgroundColor: language === code ? th.brand : th.surface,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: language === code ? th.onBrand : th.text,
-                        fontFamily: th.font.medium,
-                      }}
-                    >
-                      {languages[code]}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
             {stage === 'recording' && (
               <View style={{ gap: 8 }}>
                 <Text style={{ color: th.risk, fontSize: 24 }}>● {seconds} / 29</Text>
@@ -280,7 +247,7 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
             )}
             {['notice', 'recording'].includes(stage) && (
               <Text style={{ color: th.text, marginTop: 12 }}>
-                {t(`voice.${form}`, { lng: language })}
+                {t(`voice.${form}`)}
               </Text>
             )}
             {d && (

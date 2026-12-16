@@ -45,8 +45,11 @@ test.each(['ru', 'en', 'es'])('voice request follows the %s locale', (locale) =>
   expect(request.headers).toMatchObject({ 'X-Voice-Language': locale, 'X-Voice-Consent': 'yes' });
 });
 
-test('Spanish dictation can be selected independently of the interface', () => {
-  expect(voiceLanguage('es-MX')).toBe('es');
-  const request = voiceRequest(new ArrayBuffer(16000), 'es');
-  expect(request.headers).toMatchObject({ 'X-Voice-Language': 'es' });
+test.each([
+  ['es-MX', 'es'],
+  ['en-US', 'en'],
+  ['ru-RU', 'ru'],
+])('voice follows the active language for %s', (locale, expected) => {
+  const request = voiceRequest(new ArrayBuffer(16000), voiceLanguage(locale));
+  expect(request.headers).toMatchObject({ 'X-Voice-Language': expected });
 });

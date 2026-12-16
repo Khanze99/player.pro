@@ -16,7 +16,7 @@ import { HomeTabBar } from '@/components/HomeTabBar';
 
 export default function TabsLayout() {
   const th = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const status = session((s) => s.status);
   const me = useMe(status === 'active');
   const features = useFeatures(status === 'active');
@@ -28,6 +28,16 @@ export default function TabsLayout() {
   const activeTeamId = activeTeamStore((s) => s.activeTeamId);
   const teamHydrated = activeTeamStore((s) => s.hydrated);
   const setActiveTeam = activeTeamStore((s) => s.setActiveTeam);
+
+  // После входа восстанавливаем язык профиля для интерфейса и диктовки.
+  const locale = me.data?.locale;
+  useEffect(() => {
+    if (status !== 'active' || !locale) return;
+    const code = locale.split('-')[0];
+    if ((code === 'ru' || code === 'en' || code === 'es') && code !== i18n.language) {
+      void i18n.changeLanguage(code);
+    }
+  }, [status, locale, i18n]);
 
   // Ровно одна команда — проставляем её активной сами, не заставляя тапать
   // единственный пункт на экране выбора.
