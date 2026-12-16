@@ -11,6 +11,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.actors import SystemAdminActor
 from app.models.enums import (
     COACH_ROLES,
     STAFF_ROLES,
@@ -21,6 +22,7 @@ from app.models.enums import (
 )
 from app.models.event import Event
 from app.models.invitation import Invitation
+from app.models.system_admin import SystemAdmin
 from app.models.team import Team, TeamMembership
 from app.models.user import User
 from app.models.workout import Workout, WorkoutSession
@@ -30,10 +32,17 @@ def _forbidden(detail: str = "Недостаточно прав") -> HTTPExcepti
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
-def is_org_admin(user: User, org_id: uuid.UUID | None = None) -> bool:
+def is_org_admin(user: User | SystemAdminActor, org_id: uuid.UUID | None = None) -> bool:
+    if isinstance(user, SystemAdminActor):
+        return org_id is None or user.org_id == org_id
     if user.global_role != GlobalRole.admin or user.org_id is None:
         return False
     return org_id is None or user.org_id == org_id
+
+
+def require_system_admin(admin: SystemAdmin) -> None:
+    if not isinstance(admin, SystemAdmin) or admin.username != "root" or not admin.is_active:
+        raise _forbidden("Нет доступа к технической консоли")
 
 
 async def get_team(db: AsyncSession, team_id: uuid.UUID) -> Team:
@@ -98,7 +107,7 @@ def invitation_recipient_clause(user: User) -> ColumnElement[bool]:
 
 async def require_invitation_sender(
     db: AsyncSession,
-    sender: User,
+    sender: User | SystemAdminActor,
     team_ids: list[uuid.UUID],
     *,
     global_role: GlobalRole,
@@ -137,7 +146,7 @@ async def require_invitation_sender(
 
 async def require_invitation_recipient(
     db: AsyncSession,
-    sender: User,
+    sender: User | SystemAdminActor,
     recipient: User,
     *,
     team_ids: list[uuid.UUID],

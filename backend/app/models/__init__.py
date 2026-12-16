@@ -47,6 +47,7 @@ from app.models.policy_consent import PolicyConsent
 from app.models.recovery_method import RecoveryMethodLog
 from app.models.rpe import RpeEntry
 from app.models.season_stats import SeasonPlayerStats, SeasonPlayerStatValue, SportMetricDef
+from app.models.system_admin import SystemAdmin, SystemAdminSession
 from app.models.team import Location, Team, TeamMembership
 from app.models.user import AthleteProfile, RefreshToken, User
 from app.models.weight_goal import WeightGoal
@@ -55,6 +56,8 @@ from app.models.workout import Workout, WorkoutItem, WorkoutSession, WorkoutSess
 
 __all__ = [
     "AuditLog",
+    "SystemAdmin",
+    "SystemAdminSession",
     "LeadRequest",
     "AvailabilityRecord",
     "AvailabilityBaseline",

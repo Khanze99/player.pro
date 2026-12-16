@@ -1,0 +1,11 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12"><div class="card"><div class="card-body">
+<h2 class="card-title">Выйти из технической консоли?</h2>
+<form method="post" action="/admin/logout">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="btn btn-danger" type="submit">Выйти и отозвать сессию</button>
+  <a href="/admin/" class="btn btn-outline-secondary">Остаться</a>
+</form>
+</div></div></div>
+{% endblock %}

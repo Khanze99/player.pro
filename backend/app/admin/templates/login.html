@@ -1,0 +1,19 @@
+{% extends "sqladmin/base.html" %}
+{% block body %}
+<main class="container py-5" style="max-width: 520px">
+  <div class="card"><div class="card-body">
+    <h1 class="h2">PlayerPro · Admin</h1>
+    <p class="text-secondary">Вход только для системного root. Учётные записи спортсменов, тренеров, врачей и администраторов клубов здесь не работают.</p>
+    {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+    <form method="post" action="/admin/login">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="form-label" for="username">Логин</label>
+      <input class="form-control mb-3" id="username" name="username" value="root" type="text" maxlength="32" autocomplete="username" required>
+      <label class="form-label" for="password">Пароль</label>
+      <input class="form-control mb-3" id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+      <button class="btn btn-primary" type="submit">Войти</button>
+    </form>
+    <p class="text-secondary mt-3 mb-0">Сессия — 15 минут. Создание root и смена пароля — только на сервере.</p>
+  </div></div>
+</main>
+{% endblock %}

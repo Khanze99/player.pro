@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -17,6 +17,12 @@ class Invitation(Base):
     """
 
     __tablename__ = "invitations"
+    __table_args__ = (
+        CheckConstraint(
+            "num_nonnulls(invited_by, invited_by_system_admin_id) = 1",
+            name="ck_invitation_exactly_one_sender",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     identifier: Mapped[str] = mapped_column(String(255), index=True)  # нормализованный email/phone
@@ -26,7 +32,12 @@ class Invitation(Base):
 
     team_role: Mapped[TeamRole | None] = mapped_column(String(16), nullable=True)
     status: Mapped[InvitationStatus] = mapped_column(String(16), default=InvitationStatus.pending, index=True)
-    invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    invited_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    invited_by_system_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("system_admins.id", name="fk_invitations_system_admin_id_system_admins"),
+        nullable=True,
+        index=True,
+    )
     recipient_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE", name="fk_invitations_recipient_user_id_users"),
         nullable=True,

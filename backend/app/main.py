@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.admin.application import mount_admin
 from app.api.v1.router import router
 from app.config import settings
 from app.core.availability import AvailabilityError
@@ -45,6 +46,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(AvailabilityError, availability_exception_handler)
 app.include_router(router)
+mount_admin(app)
 
 
 @app.get("/health")

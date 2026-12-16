@@ -1,0 +1,50 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12"><p class="text-secondary">Системный root: перед действием явно выберите организацию. Добавление пользователя — через приглашение, без принудительного переноса из другого клуба.</p></div>
+{% if invited %}<div class="col-12"><p class="alert alert-success" role="status">Приглашение создано. Действующий пользователь принимает его в приложении; новый — при первом входе.</p></div>{% endif %}
+<div class="col-lg-6"><div class="card"><div class="card-body">
+  <h2 class="card-title">Пригласить в организацию и команду</h2>
+  <form method="post" action="/admin/operations">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="intent" value="invite">
+    <label class="form-label" for="invite-org">Организация</label>
+    <select class="form-select mb-3" id="invite-org" name="org_id" required>
+      <option value="">Выберите организацию</option>{% for org in organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+    </select>
+    <label class="form-label" for="identifier">Email или телефон</label>
+    <input id="identifier" class="form-control mb-3" name="identifier" maxlength="255" required>
+    <label class="form-label" for="team">Команда</label>
+    <select class="form-select mb-3" id="team" name="team_id" required>
+      <option value="">Выберите команду</option>{% for team in teams %}<option value="{{ team.id }}">{{ team.name }} · {{ team.org_id }}</option>{% endfor %}
+    </select>
+    <label class="form-label" for="role">Роль в команде</label>
+    <select class="form-select mb-3" id="role" name="team_role">
+      <option value="athlete">Спортсмен</option><option value="coach">Тренер</option>
+      <option value="head_coach">Главный тренер</option><option value="medic">Врач</option>
+    </select>
+    <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="yes" required><span class="form-check-label">Подтверждаю отправку приглашения</span></label>
+    <button class="btn btn-primary">Создать приглашение</button>
+  </form>
+</div></div></div>
+<div class="col-lg-6"><div class="card"><div class="card-body">
+  <h2 class="card-title">Пересчитать метрики</h2>
+  <p class="text-secondary">В фоне через Celery, без уведомлений о риске. Пересчитывается весь ряд с первого дня данных до выбранной даты — это необходимо для EWMA/ACWR. Не более 100 спортсменов за запуск.</p>
+  <form method="post" action="/admin/operations">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="intent" value="recalc">
+    <label class="form-label" for="recalc-org">Организация</label>
+    <select class="form-select mb-3" id="recalc-org" name="org_id" required>
+      <option value="">Выберите организацию</option>{% for org in organizations %}<option value="{{ org.id }}">{{ org.name }}</option>{% endfor %}
+    </select>
+    <label class="form-label" for="scope">Объект</label>
+    <select class="form-select mb-3" id="scope" name="scope"><option value="athlete">Спортсмен</option><option value="team">Команда</option></select>
+    <label class="form-label" for="resource">UUID спортсмена или команды</label>
+    <input class="form-control mb-3" id="resource" name="resource_id" required>
+    <label class="form-label" for="end-date">По какую дату включительно (UTC)</label>
+    <input class="form-control mb-3" id="end-date" name="end_date" type="date" value="{{ today }}" max="{{ today }}" required>
+    <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="yes" required><span class="form-check-label">Подтверждаю запуск пересчёта</span></label>
+    <button class="btn btn-primary">Запустить пересчёт</button>
+  </form>
+</div></div></div>
+{% if jobs %}<div class="col-12"><div class="card"><div class="card-body">
+<h2 class="card-title">Последние задачи текущей сессии</h2><ul>{% for job in jobs|reverse %}<li><a href="/admin/jobs/{{ job }}">{{ job }}</a></li>{% endfor %}</ul>
+</div></div></div>{% endif %}
+{% endblock %}

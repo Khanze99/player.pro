@@ -1,0 +1,12 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12"><div class="card"><div class="card-body">
+  <h2 class="card-title">Пересчёт метрик</h2>
+  <p>ID: <code>{{ task_id }}</code></p>
+  <p role="status">{{ {'unknown': 'Статус недоступен или срок хранения результата истёк', 'processing': 'Ожидает выполнения или обрабатывается', 'completed': 'Завершено', 'failed': 'Есть ошибки выполнения'}.get(job.state, 'Статус недоступен') }}</p>
+  <p>Всего спортсменов: {{ job.total }} · Успешно: {{ job.completed }} · С ошибкой: {{ job.failed }}</p>
+  {% if job.failed %}<p class="text-secondary">Проверьте состояние worker и служебные логи. Подробности исключений здесь не отображаются.</p>{% endif %}
+  <a href="/admin/jobs/{{ task_id }}" class="btn btn-primary">Обновить статус</a>
+  <a href="/admin/operations" class="btn btn-outline-secondary">К действиям</a>
+</div></div></div>
+{% endblock %}

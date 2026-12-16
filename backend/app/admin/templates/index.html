@@ -1,0 +1,10 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12"><div class="card"><div class="card-body">
+  <h2 class="card-title">PlayerPro — служебное управление</h2>
+  <p>Пользователи, организации, команды, составы и заявки доступны в меню слева.</p>
+  <p class="text-secondary">Доступ разрешён только системному root. Прямое создание, редактирование, удаление и экспорт отключены. Медицинские записи и токены не отображаются.</p>
+  <a class="btn btn-primary" href="/admin/operations">Приглашения и пересчёты</a>
+  <p class="text-secondary mt-3 mb-0">Для действий явно выбирайте организацию. Приглашения и аудит сохраняют системного root как отправителя, без подмены пользователя клуба.</p>
+</div></div></div>
+{% endblock %}

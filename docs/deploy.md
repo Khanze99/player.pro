@@ -605,6 +605,34 @@ docker compose -f infra/docker-compose.stand.yml --env-file infra/.env up -d   #
 Веб-PWA обновляется отдельно (шаг 4b): пересобрать `mobile/dist/` и `rsync` в
 `~/player.pro/infra/web/`. reload nginx не нужен, если `playerpro.conf` не менялся.
 
+### Техническая админка — `player-pro.ru/admin`
+
+SQLAdmin встроен в API, кабинет `admin.player-pro.ru` не заменяет. Отдельных
+контейнера/БД/сборки frontend нет. Запускается вместе с API. Вход — только отдельный
+системный `root` с паролем, не пользователь клуба. Клубные роли, OTP и JWT доступа не дают.
+
+После бэкапа пересобрать backend-образ и **применить новую миграцию**
+`20261214_0932_system_root_admin.py` (revision `c93e2d8db256`), затем обновить
+API/worker/beat. До обновления проверить `SECRET_KEY` (не дефолтный, минимум 32 символа).
+Создать root и установить пароль интерактивно из корня серверного checkout:
+
+```bash
+docker compose -f infra/docker-compose.stand.yml --env-file infra/.env exec api python scripts/manage_system_admin.py
+```
+
+Не добавлять `-T`: пароль вводится дважды в терминале и не отображается. Нет
+дефолтного пароля; в БД сохраняется только Argon2id-хэш. Повторный запуск меняет
+пароль и отзывает root-сессии. Пароль не передавать в чате, аргументах или `.env`.
+
+После создания root перезапуск не нужен. Старый UUID-allowlist
+удалён. SMTP не нужен для входа root; для писем продукта требования не менялись.
+В production нужны `DEBUG=false`, надёжный `SECRET_KEY` и HTTPS; TLS-заголовки
+принимаются лишь от доверенного proxy (`PUBLIC_TRUSTED_PROXY_CIDRS`). Не доверять всем IP.
+Если proxy `/admin` ещё не выкатили, обновить активный landing nginx и проверить/reload
+nginx. Статика лендинга и кабинет тренера остаются на своих местах.
+Точные команды выкатки, смена пароля, блокировка, ограничения и условия отката:
+`docs/ops-admin.md`.
+
 **Логи и состояние.**
 
 ```bash

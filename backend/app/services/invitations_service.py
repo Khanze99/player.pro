@@ -10,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import authz
+from app.core.actors import SystemAdminActor
 from app.models.enums import STAFF_ROLES, GlobalRole, InvitationStatus, TeamRole, UserStatus
 from app.models.invitation import Invitation, InvitationTeam
 from app.models.organization import Organization
+from app.models.system_admin import SystemAdmin
 from app.models.team import Team, TeamMembership
 from app.models.user import User, display_name
 from app.schemas.organization import (
@@ -55,7 +57,9 @@ async def _target_teams(db: AsyncSession, org_id: uuid.UUID, team_ids: list[uuid
     return [by_id[team_id] for team_id in team_ids]
 
 
-async def create_invitation(db: AsyncSession, sender: User, data: InvitationCreateIn) -> Invitation:
+async def create_invitation(
+    db: AsyncSession, sender: User | SystemAdminActor, data: InvitationCreateIn
+) -> Invitation:
     await authz.require_invitation_sender(
         db, sender, data.team_ids, global_role=data.global_role, team_role=data.team_role
     )
@@ -90,7 +94,8 @@ async def create_invitation(db: AsyncSession, sender: User, data: InvitationCrea
         global_role=data.global_role,
         team_role=data.team_role,
         teams=[InvitationTeam(team_id=team.id) for team in teams],
-        invited_by=sender.id,
+        invited_by=sender.id if isinstance(sender, User) else None,
+        invited_by_system_admin_id=sender.id if isinstance(sender, SystemAdminActor) else None,
         recipient_user_id=existing_user.id if existing_user is not None else None,
         expires_at=datetime.now(UTC) + timedelta(days=settings.invite_ttl_days),
     )
@@ -106,7 +111,7 @@ async def create_invitation(db: AsyncSession, sender: User, data: InvitationCrea
     return invitation
 
 
-async def _revoke_previous(db: AsyncSession, identifier: str, sender: User) -> None:
+async def _revoke_previous(db: AsyncSession, identifier: str, sender: User | SystemAdminActor) -> None:
     prior = await db.scalars(
         select(Invitation)
         .where(
@@ -138,11 +143,21 @@ async def _revoke_previous(db: AsyncSession, identifier: str, sender: User) -> N
         )
 
 
+async def _invitation_sender(db: AsyncSession, invitation: Invitation) -> User | SystemAdminActor | None:
+    if invitation.invited_by_system_admin_id is not None:
+        root = await db.get(SystemAdmin, invitation.invited_by_system_admin_id, populate_existing=True)
+        return SystemAdminActor(root.id, invitation.org_id) if root is not None and root.is_active else None
+    sender = await db.get(User, invitation.invited_by, populate_existing=True)
+    if sender is None or sender.status != UserStatus.active or sender.org_id != invitation.org_id:
+        return None
+    return sender
+
+
 async def _can_consume(db: AsyncSession, user: User, invitation: Invitation) -> bool:
     if user.org_id not in (None, invitation.org_id):
         return False
-    sender = await db.get(User, invitation.invited_by, populate_existing=True)
-    if sender is None or sender.status != UserStatus.active or sender.org_id != invitation.org_id:
+    sender = await _invitation_sender(db, invitation)
+    if sender is None:
         return False
     try:
         await authz.require_invitation_sender(
@@ -229,7 +244,7 @@ async def list_incoming(
         await db.execute(
             select(Invitation, Organization.name, User)
             .join(Organization, Organization.id == Invitation.org_id)
-            .join(User, User.id == Invitation.invited_by)
+            .outerjoin(User, User.id == Invitation.invited_by)
             .where(*visible)
             .order_by(Invitation.created_at.desc(), Invitation.id.desc())
             .offset((page - 1) * size)
@@ -250,7 +265,10 @@ async def list_incoming(
                 id=invitation.id,
                 organization=InvitationLabelOut(id=invitation.org_id, name=org_name),
                 invited_by=InvitationLabelOut(
-                    id=sender.id, name=display_name(sender.last_name, sender.first_name)
+                    id=sender.id if sender is not None else invitation.invited_by_system_admin_id,
+                    name=display_name(sender.last_name, sender.first_name)
+                    if sender is not None
+                    else "Системный администратор PlayerPro",
                 ),
                 global_role=invitation.global_role,
                 team_role=invitation.team_role,
