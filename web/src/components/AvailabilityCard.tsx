@@ -9,7 +9,7 @@ import type { AvailabilityDirection, AvailabilitySaved, AvailabilityState, Avail
 import styles from "./AvailabilityCard.module.css";
 
 const labels: Record<AvailabilityStatus, string> = { full: "Без ограничений", modified: "С ограничениями", unavailable: "Недоступен" };
-const directions: Record<AvailabilityDirection, string> = { medical: "Врач", coaching: "Тренер" };
+const directions: Record<AvailabilityDirection, string> = { medical: "Медштаб", coaching: "Тренер" };
 const statusHints: Record<AvailabilityStatus, string> = {
   full: "Полное участие в нагрузке",
   modified: "Участие с ограничениями",
@@ -21,8 +21,8 @@ type AvailabilityDraft = { status: AvailabilityStatus; day: string; comment: str
 function restrictionSource(state: AvailabilityState): string | null {
   const medical = state.medical?.status === "modified" || state.medical?.status === "unavailable";
   const coaching = state.coaching?.status === "modified" || state.coaching?.status === "unavailable";
-  if (medical && coaching) return "Ограничения врача и тренера";
-  if (medical) return "Ограничение врача";
+  if (medical && coaching) return "Ограничения медштаба и тренера";
+  if (medical) return "Ограничение медштаба";
   if (coaching) return "Ограничение тренера";
   return null;
 }
@@ -138,7 +138,7 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
     <div className={styles.formHeader}>
       <div>
         <h3>{direction === "medical" ? "Медицинский статус" : "Тренерский статус"}</h3>
-        <p className={styles.subtitle}>Вы меняете только своё направление. Ограничения {direction === "medical" ? "тренера" : "врача"} сохранятся.</p>
+        <p className={styles.subtitle}>Вы меняете только своё направление. Ограничения {direction === "medical" ? "тренера" : "медштаба"} сохранятся.</p>
       </div>
       <StatusBadge status={status} />
     </div>
@@ -163,7 +163,7 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
         </div>
       </fieldset>
       {status === "full" && otherRestricted && <p role="status" className={styles.notice}>
-        Ограничение {otherDirection === "medical" ? "врача" : "тренера"} останется: это действие его не снимает.
+        Ограничение {otherDirection === "medical" ? "медштаба" : "тренера"} останется: это действие его не снимает.
       </p>}
       <label className={styles.dateField}>
         <span className={styles.label}>С какой даты</span>
@@ -176,8 +176,8 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
       </label>
       {direction === "medical" && <label>
         <span className={styles.label}>Диагноз / медицинское пояснение<span className={styles.optional}>Необязательно</span></span>
-        <textarea className={styles.input} value={note} onChange={e => updateDraft({ note: e.target.value })} placeholder="Диагноз и рекомендации врача" maxLength={2000} rows={3} disabled={pending} />
-        <span className={`${styles.hint} ${styles.fieldHint}`}>Видно также тренеру и спортсмену.</span>
+        <textarea className={styles.input} value={note} onChange={e => updateDraft({ note: e.target.value })} placeholder="Диагноз и медицинские рекомендации" maxLength={2000} rows={3} disabled={pending} />
+        <span className={`${styles.hint} ${styles.fieldHint}`}>Видно спортсмену и штабу команды.</span>
       </label>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}

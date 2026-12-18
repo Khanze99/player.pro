@@ -18,8 +18,17 @@
     </select>
     <label class="form-label" for="role">Роль в команде</label>
     <select class="form-select mb-3" id="role" name="team_role">
-      <option value="athlete">Спортсмен</option><option value="coach">Тренер</option>
-      <option value="head_coach">Главный тренер</option><option value="medic">Врач</option>
+      <option value="athlete">Спортсмен</option>
+      <optgroup label="Тренерский штаб">
+        <option value="head_coach">Главный тренер</option>
+        <option value="coach">Тренер</option>
+        <option value="fitness_coach">Тренер ОФП</option>
+      </optgroup>
+      <optgroup label="Медицинский штаб">
+        <option value="medic">Врач</option>
+        <option value="rehab_specialist">Реабилитолог</option>
+        <option value="masseur">Массажист</option>
+      </optgroup>
     </select>
     <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="yes" required><span class="form-check-label">Подтверждаю отправку приглашения</span></label>
     <button class="btn btn-primary">Создать приглашение</button>

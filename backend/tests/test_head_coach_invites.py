@@ -40,8 +40,10 @@ def _payload(teams, role="coach", identifier="invitee@example.com"):
     }
 
 
-@pytest.mark.parametrize("sender_role", ["coach", "head_coach"])
-@pytest.mark.parametrize("role", ["athlete", "coach", "medic"])
+@pytest.mark.parametrize("sender_role", ["coach", "head_coach", "fitness_coach"])
+@pytest.mark.parametrize(
+    "role", ["athlete", "coach", "fitness_coach", "medic", "rehab_specialist", "masseur"]
+)
 async def test_coach_invites_and_otp_applies_all_authorized_teams(client, db, role, sender_role):
     _admin, head, org, teams = await _setup(client, db, sender_role)
     targets = teams[:1] if role == "athlete" else teams[:2]
@@ -98,7 +100,7 @@ async def test_head_coach_cannot_grant_privileged_or_organization_only_roles(cli
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize("role", ["medic", "athlete"])
+@pytest.mark.parametrize("role", ["medic", "rehab_specialist", "masseur", "athlete"])
 async def test_other_team_roles_cannot_invite(client, db, role):
     _admin, head, _org, teams = await _setup(client, db)
     for membership in await db.scalars(

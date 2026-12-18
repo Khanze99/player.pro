@@ -1,6 +1,6 @@
 """Authz-слой: все правила доступа в одном месте (раздел 2 ТЗ), без RLS в БД.
 
-Матрица (2.4): athlete — только свои данные; coach/head_coach/medic — данные
+Матрица (2.4): athlete — только свои данные; штаб — данные
 своей команды; admin — вся организация.
 """
 
@@ -14,6 +14,8 @@ from sqlalchemy.sql.elements import ColumnElement
 from app.core.actors import SystemAdminActor
 from app.models.enums import (
     COACH_ROLES,
+    GLOBAL_ROLE_FOR,
+    MEDICAL_ROLES,
     STAFF_ROLES,
     ConsentAudience,
     ConsentScope,
@@ -156,12 +158,9 @@ async def require_invitation_sender(
         sender.org_id is None
         or sender.global_role != GlobalRole.staff
         or not team_ids
-        or (global_role, team_role)
-        not in {
-            (GlobalRole.player, TeamRole.athlete),
-            (GlobalRole.staff, TeamRole.coach),
-            (GlobalRole.staff, TeamRole.medic),
-        }
+        or team_role is None
+        or team_role == TeamRole.head_coach
+        or GLOBAL_ROLE_FOR.get(team_role) != global_role
     ):
         raise _forbidden("Приглашения доступны администратору и тренерам своих команд")
     managed_ids = set(
@@ -291,7 +290,7 @@ async def can_view_team_cycle(db: AsyncSession, viewer: User, team: Team, athlet
     role = await get_team_role(db, viewer.id, team.id)
     if role not in STAFF_ROLES:
         return False
-    required = ConsentAudience.medic if role == TeamRole.medic else ConsentAudience.coach
+    required = ConsentAudience.medic if role in MEDICAL_ROLES else ConsentAudience.coach
     # Как в ensure_can_view_sensitive: локальный импорт избегает цикла сервисов с authz.
     from app.services import consent_service
 
@@ -419,7 +418,7 @@ async def ensure_can_view_sensitive(
     if role is None:
         raise _sensitive_forbidden()
 
-    required = ConsentAudience.medic if role == TeamRole.medic else ConsentAudience.coach
+    required = ConsentAudience.medic if role in MEDICAL_ROLES else ConsentAudience.coach
 
     # Импорт здесь: authz грузится раньше сервисов, циклический импорт на модульном уровне
     from app.services import consent_service
@@ -433,17 +432,17 @@ def _sensitive_forbidden() -> HTTPException:
 
 
 async def ensure_can_manage_medical_exams(db: AsyncSession, viewer: User, athlete_id: uuid.UUID) -> None:
-    """УМО/ТМО (docs/plan-medical-exams.md) — пишет только врач (medic).
+    """УМО/ТМО (docs/plan-medical-exams.md) — пишет только медицинский штаб.
 
     Admin НЕ проходит — тот же принцип, что в ensure_can_view_sensitive: админ
-    организации это менеджер клуба, а не медработник. Coach/head_coach тоже не
+    организации это менеджер клуба, а не медработник. Тренерский штаб тоже не
     пишет, хотя видит (ensure_can_view_athlete на чтение).
     """
     athlete = await db.get(User, athlete_id)
     if athlete is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Игрок не найден")
     role = await _shared_team_staff_role(db, viewer.id, athlete_id)
-    if role != TeamRole.medic:
+    if role not in MEDICAL_ROLES:
         raise _forbidden()
 
 
@@ -487,7 +486,7 @@ async def ensure_can_manage_athlete_status(db: AsyncSession, viewer: User, athle
 
 async def ensure_can_manage_season_stats(db: AsyncSession, viewer: User, athlete_id: uuid.UUID) -> None:
     """Статистика по сезонам (docs/plan-player-season-stats.md) — тренерская/
-    скаутинговая область, не медицинская: пишет coach/head_coach команды
+    скаутинговая область, не медицинская: пишет тренерский штаб команды
     игрока или admin организации, не medic и не сам игрок (читает — ensure_
     can_view_athlete, тот уже разрешает ровно нужный набор)."""
     athlete = await db.get(User, athlete_id)

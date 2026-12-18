@@ -41,7 +41,7 @@ class InvitationCreateIn(BaseModel):
                 if len(self.team_ids) != 1 or self.team_role != TeamRole.athlete:
                     raise ValueError("Для игрока выберите одну команду и роль athlete")
             elif self.team_role not in STAFF_ROLES:
-                raise ValueError("Для штаба укажите командную роль тренера или врача")
+                raise ValueError("Выберите роль сотрудника штаба")
         elif self.global_role == GlobalRole.staff or self.team_role is not None:
             raise ValueError("Для командной роли выберите хотя бы одну команду")
         return self

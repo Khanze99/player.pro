@@ -7,7 +7,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 
 export const metadata: Metadata = {
   title: "player.pro · Кабинет штаба",
-  description: "Ежедневные отчёты игроков для тренера и врача",
+  description: "Ежедневные отчёты игроков для штаба команды",
 };
 
 // Светлая/тёмная (docs/design-player-passport-theme.md) — выставляется до

@@ -1,19 +1,19 @@
-import type { GlobalRole, InvitePayload, Me, TeamRole } from './types';
+import { isCoach } from './teamRoles';
+import type { InvitePayload, Me, TeamRole } from './types';
 
-export type InviteRole = 'player' | 'head_coach' | 'coach' | 'medic' | 'admin';
+export type InviteRole = 'player' | 'admin' | Exclude<TeamRole, 'athlete'>;
 
-export const INVITE_ROLES: readonly InviteRole[] = ['player', 'head_coach', 'coach', 'medic', 'admin'];
+const staffRoles = ['coach', 'fitness_coach', 'medic', 'rehab_specialist', 'masseur'] as const;
+export const INVITE_ROLES: readonly InviteRole[] = ['player', 'head_coach', ...staffRoles, 'admin'];
 
 type InvitationSender = Pick<Me, 'global_role' | 'org_id' | 'teams'>;
 type InvitationTeam = { id: string; org_id: string };
-
-const isCoach = (role: TeamRole) => role === 'coach' || role === 'head_coach';
 
 export function invitationRoles(sender: InvitationSender | undefined): readonly InviteRole[] {
   if (!sender?.org_id) return [];
   if (sender.global_role === 'admin') return INVITE_ROLES;
   if (sender.global_role === 'staff' && sender.teams?.some((team) => isCoach(team.team_role))) {
-    return ['player', 'coach', 'medic'];
+    return ['player', ...staffRoles];
   }
   return [];
 }
@@ -28,14 +28,6 @@ export function invitationTeams<T extends InvitationTeam>(
     sender?.global_role === 'admin' || managed.has(team.id)
   ));
 }
-
-const ROLE_MAP: Record<InviteRole, { global_role: GlobalRole; team_role: TeamRole | null }> = {
-  player: { global_role: 'player', team_role: 'athlete' },
-  head_coach: { global_role: 'staff', team_role: 'head_coach' },
-  coach: { global_role: 'staff', team_role: 'coach' },
-  medic: { global_role: 'staff', team_role: 'medic' },
-  admin: { global_role: 'admin', team_role: null },
-};
 
 export function invitationTeamSelection(
   role: InviteRole,
@@ -52,10 +44,11 @@ export function invitationPayload(
   teamIds: string[],
   fields: { identifier: string; name: string },
 ): InvitePayload {
-  const base = {
+  return {
     identifier: fields.identifier.trim(),
     name: fields.name.trim() || null,
-    ...ROLE_MAP[role],
+    global_role: role === 'player' || role === 'admin' ? role : 'staff',
+    team_role: role === 'player' ? 'athlete' : role === 'admin' ? null : role,
+    team_ids: invitationTeamSelection(role, teamIds, teamIds),
   };
-  return { ...base, team_ids: invitationTeamSelection(role, teamIds, teamIds) };
 }

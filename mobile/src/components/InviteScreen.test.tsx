@@ -78,6 +78,18 @@ beforeEach(() => {
 });
 
 describe('invitation form', () => {
+  it.each([
+    ['fitness_coach', 'invite.coachAccess'],
+    ['rehab_specialist', 'invite.medicalAccess'],
+    ['masseur', 'invite.medicalAccess'],
+  ])('explains access and sends the selected %s role', (role, hint) => {
+    findNodes(render(), (p) => p.options?.includes(role) === true)[0].onSelect!(role);
+    const tree = render();
+    expect(findNodes(tree, (p) => p.children === hint)).toHaveLength(1);
+    submitButton(tree).onPress!();
+    expect(mutate.mock.calls[0][0]).toMatchObject({ global_role: 'staff', team_role: role, team_ids: ['a'] });
+  });
+
   it('only offers teams belonging to the administrator organization', () => {
     const checkboxes = findNodes(render(), (p) => p.accessibilityRole === 'checkbox');
     expect(checkboxes.map((p) => p.accessibilityLabel)).toEqual(['Team A', 'Team B']);
@@ -127,7 +139,7 @@ describe('invitation form', () => {
     expect(useMyTeams).toHaveBeenCalledWith(false);
   });
 
-  it.each(['coach', 'head_coach'] as const)('lets a %s send invitations only to their teams', (role) => {
+  it.each(['coach', 'head_coach', 'fitness_coach'] as const)('lets a %s send invitations only to their teams', (role) => {
     jest.mocked(useMe).mockReturnValue({
       data: { global_role: 'staff', org_id: 'org', teams: [
         { team_id: 'a', team_role: role }, { team_id: 'b', team_role: 'medic' },
@@ -139,7 +151,7 @@ describe('invitation form', () => {
     expect(useMyTeams).toHaveBeenCalledWith(true);
     expect(findNodes(tree, (p) => p.accessibilityRole === 'checkbox').map((p) => p.accessibilityLabel)).toEqual(['Team A']);
     const options = findNodes(tree, (p) => p.options?.includes('medic') === true)[0];
-    expect(options.options).toEqual(['player', 'coach', 'medic']);
+    expect(options.options).toEqual(['player', 'coach', 'fitness_coach', 'medic', 'rehab_specialist', 'masseur']);
     submitButton(tree).onPress!();
     expect(mutate.mock.calls[0][0]).toMatchObject({ team_ids: ['a'], team_role: 'medic' });
   });

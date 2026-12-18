@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import authz
 from app.core.availability import DIRECTIONS, AvailabilityError, Direction
 from app.models.availability import AvailabilityBaseline, AvailabilityChange
-from app.models.enums import AvailabilityStatus, PolicyConsentKind, TeamRole
+from app.models.enums import COACH_ROLES, MEDICAL_ROLES, AvailabilityStatus, PolicyConsentKind, TeamRole
 from app.models.organization import Organization
 from app.models.user import User
 from app.schemas.availability import (
@@ -75,9 +75,9 @@ async def _health_consent(db: AsyncSession, athlete_id: uuid.UUID) -> bool:
 
 def _editable(roles: set[TeamRole]) -> list[Direction]:
     result: list[Direction] = []
-    if TeamRole.medic in roles:
+    if roles & MEDICAL_ROLES:
         result.append("medical")
-    if roles & {TeamRole.coach, TeamRole.head_coach}:
+    if roles & COACH_ROLES:
         result.append("coaching")
     return result
 
@@ -340,11 +340,9 @@ async def save_change(db: AsyncSession, actor: User, data: AvailabilityChangeIn)
     today = await local_today(db, data.athlete_id)
     _validate_change(data, baseline, today)
     before = await current_status(db, data.athlete_id, today)
-    role = (
-        TeamRole.medic
-        if data.direction == "medical"
-        else (TeamRole.head_coach if TeamRole.head_coach in roles else TeamRole.coach)
-    )
+    # При нескольких общих командах выбираем реальную роль в порядке приоритета TeamRole.
+    eligible = roles & (MEDICAL_ROLES if data.direction == "medical" else COACH_ROLES)
+    role = next(role for role in TeamRole if role in eligible)
     change = await _record_change(db, actor, data, baseline, role)
     after = await current_status(db, data.athlete_id, today)
     _audit_change(db, change, before, after)

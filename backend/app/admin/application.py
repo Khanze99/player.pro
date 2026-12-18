@@ -21,7 +21,7 @@ from app.config import settings
 from app.core import authz
 from app.core.public_requests import limit_public_request
 from app.database import AsyncSessionLocal, engine
-from app.models.enums import GlobalRole, TeamRole
+from app.models.enums import GLOBAL_ROLE_FOR, TeamRole
 from app.schemas.ops_admin import OpsAvatarIn, OpsInvitationIn, OpsRecalcIn
 from app.services import avatar_service
 from app.services import ops_admin_service as service
@@ -81,7 +81,7 @@ def _invitation_form(form: dict) -> OpsInvitationIn:
         identifier=form.get("identifier", ""),
         team_ids=[form.get("team_id", "")],
         team_role=role,
-        global_role=GlobalRole.player if role == TeamRole.athlete else GlobalRole.staff,
+        global_role=GLOBAL_ROLE_FOR[role],
         confirm=form.get("confirm", ""),
     )
 

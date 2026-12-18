@@ -14,6 +14,7 @@ import { WellnessHistoryPanel } from "@/components/WellnessHistoryPanel";
 import { WellnessHistoryTable } from "@/components/WellnessHistoryTable";
 import { api, ApiError } from "@/lib/api";
 import { requireSession } from "@/lib/session";
+import { MEDICAL_ROLES } from "@/lib/teamRoles";
 import { zoneColorVar } from "@/lib/zone";
 import type {
   AthleteProfile,
@@ -70,7 +71,7 @@ export default async function AthletePage({
   }
   const player = squad.players.find((p) => p.athlete_id === athleteId);
   const latestWithReadiness = [...metrics].reverse().find((m) => m.readiness !== null);
-  const canEditMedicalExams = me.teams.some((t) => t.team_id === teamId && t.team_role === "medic");
+  const canEditMedicalExams = me.teams.some((t) => t.team_id === teamId && MEDICAL_ROLES.has(t.team_role));
 
   return (
     <div className="space-y-6">

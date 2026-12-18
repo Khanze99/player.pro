@@ -19,20 +19,12 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from app.database import AsyncSessionLocal  # noqa: E402
-from app.models.enums import GlobalRole, TeamRole  # noqa: E402
+from app.models.enums import GLOBAL_ROLE_FOR, GlobalRole, TeamRole  # noqa: E402
 from app.models.organization import Organization  # noqa: E402
 from app.models.team import Team  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.schemas.organization import InvitationCreateIn  # noqa: E402
 from app.services import invitations_service  # noqa: E402
-
-# Командные роли на стороне штаба всегда дают глобальную staff; athlete — player.
-GLOBAL_ROLE_FOR: dict[TeamRole, GlobalRole] = {
-    TeamRole.head_coach: GlobalRole.staff,
-    TeamRole.coach: GlobalRole.staff,
-    TeamRole.medic: GlobalRole.staff,
-    TeamRole.athlete: GlobalRole.player,
-}
 
 
 async def invite(org_name: str, team_name: str, email: str, role: TeamRole) -> None:

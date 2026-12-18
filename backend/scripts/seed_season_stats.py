@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import delete, select  # noqa: E402
 
 from app.database import AsyncSessionLocal  # noqa: E402
-from app.models.enums import TeamRole  # noqa: E402
+from app.models.enums import COACH_ROLES, TeamRole  # noqa: E402
 from app.models.organization import Organization  # noqa: E402
 from app.models.season_stats import SeasonPlayerStats, SeasonPlayerStatValue, SportMetricDef  # noqa: E402
 from app.models.team import Team, TeamMembership  # noqa: E402
@@ -101,13 +101,13 @@ async def seed_season_stats(org_name: str, team_name: str) -> None:
                 .join(TeamMembership, TeamMembership.user_id == User.id)
                 .where(
                     TeamMembership.team_id == team.id,
-                    TeamMembership.team_role.in_([TeamRole.head_coach, TeamRole.coach]),
+                    TeamMembership.team_role.in_(COACH_ROLES),
                 )
                 .limit(1)
             )
         ).scalar_one_or_none()
         if coach is None:
-            raise SystemExit(f"В команде «{team_name}» нет тренера (head_coach/coach) — нужен created_by")
+            raise SystemExit(f"В команде «{team_name}» нет тренера — нужен created_by")
 
         athletes = list(
             (

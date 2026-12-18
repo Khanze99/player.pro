@@ -29,18 +29,11 @@ from fastapi import HTTPException  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
 from app.database import AsyncSessionLocal  # noqa: E402
-from app.models.enums import GlobalRole, TeamRole  # noqa: E402
+from app.models.enums import GLOBAL_ROLE_FOR, TeamRole  # noqa: E402
 from app.models.organization import Organization  # noqa: E402
 from app.models.team import Team  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.services import teams_service  # noqa: E402
-
-GLOBAL_ROLE_FOR: dict[TeamRole, GlobalRole] = {
-    TeamRole.head_coach: GlobalRole.staff,
-    TeamRole.coach: GlobalRole.staff,
-    TeamRole.medic: GlobalRole.staff,
-    TeamRole.athlete: GlobalRole.player,
-}
 
 
 async def set_role(email: str, org_name: str, team_name: str, role: TeamRole) -> None:

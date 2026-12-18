@@ -7,7 +7,7 @@ import type { GlobalRole } from "@/types";
 
 const roleLabel: Record<GlobalRole, string> = {
   admin: "Администратор",
-  staff: "Тренер/врач",
+  staff: "Штаб",
   player: "Игрок",
 };
 

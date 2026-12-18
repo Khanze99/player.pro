@@ -12,6 +12,7 @@ interface Props<T extends string> {
   labelFor: (value: T) => string;
   /** Много вариантов — прокручиваем, иначе делим ширину поровну */
   scrollable?: boolean;
+  compact?: boolean;
 }
 
 export function Segmented<T extends string>({
@@ -20,6 +21,7 @@ export function Segmented<T extends string>({
   onSelect,
   labelFor,
   scrollable = false,
+  compact = false,
 }: Props<T>) {
   const styles = useStyles(makeStyles);
   const items = options.map((option) => {
@@ -30,9 +32,9 @@ export function Segmented<T extends string>({
         onPress={() => onSelect(option)}
         accessibilityRole="tab"
         accessibilityState={{ selected: active }}
-        style={[styles.item, !scrollable && styles.itemFlex, active && styles.itemActive]}
+        style={[styles.item, compact && styles.compact, !scrollable && styles.itemFlex, active && styles.itemActive]}
       >
-        <Text style={[styles.text, active && styles.textActive]} numberOfLines={1}>
+        <Text style={[styles.text, active && styles.textActive]} numberOfLines={1} adjustsFontSizeToFit={compact} minimumFontScale={0.85}>
           {labelFor(option)}
         </Text>
       </Pressable>
@@ -69,6 +71,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  compact: { paddingHorizontal: 3 },
   itemFlex: { flex: 1 },
   itemActive: { backgroundColor: th.brand },
   text: { fontFamily: th.font.semibold, fontSize: 13, color: th.textMuted },

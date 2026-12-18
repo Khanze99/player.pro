@@ -68,6 +68,7 @@ export default function Privacy() {
               <MicroLabel>{t(`privacy.scope.${scope}`)}</MicroLabel>
               <Text style={styles.scopeHint}>{t(`privacy.scopeHint.${scope}`)}</Text>
               <Segmented
+                compact
                 options={AUDIENCES}
                 value={audienceFor(scope)}
                 onSelect={(audience) => change(scope, audience)}

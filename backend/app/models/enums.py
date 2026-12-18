@@ -10,12 +10,17 @@ class GlobalRole(str, enum.Enum):
 class TeamRole(str, enum.Enum):
     head_coach = "head_coach"
     coach = "coach"
+    fitness_coach = "fitness_coach"
     medic = "medic"
+    rehab_specialist = "rehab_specialist"
+    masseur = "masseur"
     athlete = "athlete"
 
 
-COACH_ROLES = {TeamRole.head_coach, TeamRole.coach}
-STAFF_ROLES = {TeamRole.head_coach, TeamRole.coach, TeamRole.medic}
+COACH_ROLES = {TeamRole.head_coach, TeamRole.coach, TeamRole.fitness_coach}
+MEDICAL_ROLES = {TeamRole.medic, TeamRole.rehab_specialist, TeamRole.masseur}
+STAFF_ROLES = COACH_ROLES | MEDICAL_ROLES
+GLOBAL_ROLE_FOR = dict.fromkeys(STAFF_ROLES, GlobalRole.staff) | {TeamRole.athlete: GlobalRole.player}
 
 
 class Sex(str, enum.Enum):

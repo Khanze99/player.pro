@@ -68,7 +68,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-semibold text-[var(--text)] tracking-tight">player.pro</h1>
-          <p className="text-[var(--text-muted)] text-sm mt-1">Кабинет тренера и врача</p>
+          <p className="text-[var(--text-muted)] text-sm mt-1">Кабинет штаба команды</p>
         </div>
 
         <form
@@ -129,7 +129,7 @@ export default function LoginPage() {
         </form>
 
         <p className="text-center text-xs text-[var(--text-faint)] mt-4">
-          Доступ — только для тренерского штаба и врача
+          Доступ для тренерского и медицинского штаба, а также администраторов
         </p>
       </div>
     </div>

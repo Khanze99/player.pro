@@ -93,6 +93,7 @@ export default function Consent() {
             </Text>
           </ConsentRow>
 
+          <Text style={styles.intro}>{t('consent.staffAccess')}</Text>
           <ConsentRow checked={health} onToggle={() => setHealth((v) => !v)}>
             <Text style={styles.rowText}>{t('consent.health')}</Text>
           </ConsentRow>

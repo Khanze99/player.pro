@@ -1,7 +1,7 @@
 // Типы ответов бэкенда (backend/app/schemas)
 
 export type GlobalRole = 'admin' | 'staff' | 'player';
-export type TeamRole = 'head_coach' | 'coach' | 'medic' | 'athlete';
+export type TeamRole = 'head_coach' | 'coach' | 'fitness_coach' | 'medic' | 'rehab_specialist' | 'masseur' | 'athlete';
 export type AvailabilityStatus = 'full' | 'modified' | 'unavailable';
 
 export interface TeamMembership {

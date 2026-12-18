@@ -14,14 +14,14 @@ const head: Pick<Me, 'global_role' | 'org_id' | 'teams'> = {
 };
 
 describe('invitation permissions', () => {
-  it.each(['coach', 'head_coach'] as const)('lets a %s invite without granting elevated roles', (role) => {
-    expect(invitationRoles({ ...head, teams: [{ ...head.teams[0], team_role: role }] })).toEqual(['player', 'coach', 'medic']);
+  it.each(['coach', 'head_coach', 'fitness_coach'] as const)('lets a %s invite without granting elevated roles', (role) => {
+    expect(invitationRoles({ ...head, teams: [{ ...head.teams[0], team_role: role }] })).toEqual(['player', 'coach', 'fitness_coach', 'medic', 'rehab_specialist', 'masseur']);
     expect(invitationRoles({ ...head, global_role: 'admin' })).toContain('admin');
     expect(invitationRoles({ ...head, org_id: null })).toEqual([]);
     expect(invitationRoles(undefined)).toEqual([]);
   });
 
-  it.each(['medic', 'athlete'] as const)('does not allow a %s to invite', (role) => {
+  it.each(['medic', 'rehab_specialist', 'masseur', 'athlete'] as const)('does not allow a %s to invite', (role) => {
     expect(invitationRoles({ ...head, teams: [{ ...head.teams[0], team_role: role }] })).toEqual([]);
   });
 
@@ -54,7 +54,7 @@ describe('invitation team selection', () => {
 });
 
 describe('invitation payload', () => {
-  it.each(['coach', 'head_coach', 'medic'] as const)('sends one shared %s role for all selected teams', (role) => {
+  it.each(['coach', 'head_coach', 'fitness_coach', 'medic', 'rehab_specialist', 'masseur'] as const)('sends one shared %s role for all selected teams', (role) => {
     expect(invitationPayload(role, teams, { identifier: ' staff@example.com ', name: ' Test Staff ' })).toEqual({
       identifier: 'staff@example.com', name: 'Test Staff', global_role: 'staff', team_role: role, team_ids: teams,
     });

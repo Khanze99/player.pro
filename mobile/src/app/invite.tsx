@@ -136,6 +136,10 @@ export default function Invite() {
               }}
               labelFor={(v) => t(`invite.roles.${v}`)}
             />
+            {role === 'fitness_coach' && <Text style={styles.hint}>{t('invite.coachAccess')}</Text>}
+            {(role === 'rehab_specialist' || role === 'masseur') && (
+              <Text style={styles.hint}>{t('invite.medicalAccess')}</Text>
+            )}
           </View>
 
           {isStaff && orgTeams.length > 0 ? (

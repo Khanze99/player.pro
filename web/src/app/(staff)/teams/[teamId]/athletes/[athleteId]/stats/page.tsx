@@ -5,6 +5,7 @@ import { SeasonStatsSection } from "@/components/SeasonStatsSection";
 import { api, ApiError } from "@/lib/api";
 import { sportText } from "@/lib/seasonStatLabels";
 import { requireSession } from "@/lib/session";
+import { COACH_ROLES } from "@/lib/teamRoles";
 import type { Me, SeasonStat, SportMetricDef, SquadStatus, Team, TeamBenchmark } from "@/types";
 
 function initials(name: string): string {
@@ -78,7 +79,7 @@ export default async function AthleteStatsPage({
 
   const canEdit =
     me.global_role === "admin" ||
-    me.teams.some((t) => t.team_id === teamId && (t.team_role === "head_coach" || t.team_role === "coach"));
+    me.teams.some((t) => t.team_id === teamId && COACH_ROLES.has(t.team_role));
 
   return (
     <div className="space-y-6">

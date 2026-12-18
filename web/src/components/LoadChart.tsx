@@ -124,7 +124,7 @@ export function WeightCard({
   return (
     <Card>
       <h2 className="font-medium text-[var(--text)] mb-1">Вес и ИМТ</h2>
-      <p className="text-xs text-[var(--text-faint)] mb-4">Доступно тренерам и врачам команды</p>
+      <p className="text-xs text-[var(--text-faint)] mb-4">Доступно штабу команды</p>
       {bmi == null && points.length < 2 ? (
         <p className="text-sm text-[var(--text-muted)]">Недостаточно данных</p>
       ) : (

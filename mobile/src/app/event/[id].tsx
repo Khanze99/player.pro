@@ -20,6 +20,7 @@ import {
   useTeamMembers,
   useWorkout,
 } from '@/api/hooks';
+import { isCoach } from '@/api/teamRoles';
 import type { AttendanceStatus, EventType } from '@/api/types';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -71,10 +72,10 @@ export default function EventDetail() {
   // Выбранные в «Кому» игроки: событие только для них (этап 2 docs/plan-workout-builder.md)
   const assignedIds = (params.workoutAthletes ?? '').split(',').filter(Boolean);
   const myTeamRole = me.data?.teams.find((m) => m.team_id === params.teamId)?.team_role;
-  // Командное правят тренеры команды и админ (как на сервере), врач только смотрит
+  // Командное правят тренеры команды и админ (как на сервере), медицинский штаб только смотрит
   const isTeamCoach =
     isTeamEvent &&
-    (me.data?.global_role === 'admin' || myTeamRole === 'head_coach' || myTeamRole === 'coach');
+    (me.data?.global_role === 'admin' || isCoach(myTeamRole));
   const canManage = isTeamCoach || (!isTeamEvent && me.data?.id === params.createdBy);
 
   const members = useTeamMembers(showAttendance ? params.teamId : null);

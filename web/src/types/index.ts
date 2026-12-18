@@ -4,7 +4,7 @@
 // главнее.
 
 export type GlobalRole = "admin" | "staff" | "player";
-export type TeamRole = "head_coach" | "coach" | "medic" | "athlete";
+export type TeamRole = "head_coach" | "coach" | "fitness_coach" | "medic" | "rehab_specialist" | "masseur" | "athlete";
 export type Zone = "green" | "yellow" | "red";
 export type MetricZone = Zone | "no_data" | "undertraining" | "optimal" | "overreaching" | "high_risk";
 export type AvailabilityStatus = "full" | "modified" | "unavailable";
