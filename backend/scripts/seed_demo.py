@@ -26,7 +26,7 @@ from sqlalchemy import delete, select  # noqa: E402
 from app.config import settings as app_settings  # noqa: E402
 from app.database import AsyncSessionLocal  # noqa: E402
 from app.models.audit import AuditLog  # noqa: E402
-from app.models.availability import AvailabilityRecord  # noqa: E402
+from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord  # noqa: E402
 from app.models.consent import DataConsent  # noqa: E402
 from app.models.cycle import CycleLog, CycleSettings  # noqa: E402
 from app.models.enums import (  # noqa: E402
@@ -47,6 +47,7 @@ from app.models.enums import (  # noqa: E402
     UserStatus,
 )
 from app.models.event import Attendance, Event  # noqa: E402
+from app.models.exercise import Exercise  # noqa: E402
 from app.models.injury import InjuryRecord  # noqa: E402
 from app.models.invitation import Invitation  # noqa: E402
 from app.models.medical_exam import MedicalExam  # noqa: E402
@@ -56,10 +57,14 @@ from app.models.nutrition import FoodItem, FoodLogEntry, NutritionTarget  # noqa
 from app.models.organization import Organization  # noqa: E402
 from app.models.pain_point import PainPoint  # noqa: E402
 from app.models.policy_consent import PolicyConsent  # noqa: E402
+from app.models.recovery_method import RecoveryMethodLog  # noqa: E402
 from app.models.rpe import RpeEntry  # noqa: E402
+from app.models.season_stats import SeasonPlayerStats  # noqa: E402
 from app.models.team import Team, TeamMembership  # noqa: E402
 from app.models.user import AthleteProfile, RefreshToken, User  # noqa: E402
+from app.models.weight_goal import WeightGoal  # noqa: E402
 from app.models.wellness import WellnessEntry  # noqa: E402
+from app.models.workout import Workout, WorkoutSession  # noqa: E402
 from app.services import analytics_service  # noqa: E402
 
 DEMO_DOMAIN = "demo.playerpro.local"
@@ -502,6 +507,10 @@ DEMO_OWNED: tuple[tuple[type, str], ...] = (
     (Streak, "athlete_id"),
     (RpeEntry, "athlete_id"),
     (WellnessEntry, "athlete_id"),
+    # История миграции ссылается на legacy-записи: удаляется раньше них.
+    (AvailabilityChange, "athlete_id"),
+    (AvailabilityChange, "actor_id"),
+    (AvailabilityBaseline, "athlete_id"),
     (AvailabilityRecord, "athlete_id"),
     (AvailabilityRecord, "set_by"),
     (InjuryRecord, "athlete_id"),
@@ -511,6 +520,12 @@ DEMO_OWNED: tuple[tuple[type, str], ...] = (
     (FoodLogEntry, "athlete_id"),
     (FoodItem, "created_by"),  # только custom-продукты автора, у curated created_by=NULL
     (NutritionTarget, "user_id"),
+    (WeightGoal, "user_id"),
+    (WorkoutSession, "athlete_id"),
+    (Workout, "owner_id"),
+    (Exercise, "created_by"),
+    (SeasonPlayerStats, "athlete_id"),
+    (SeasonPlayerStats, "created_by"),
     (DataConsent, "athlete_id"),
     (PolicyConsent, "user_id"),
     (MedicalExam, "athlete_id"),
@@ -541,12 +556,13 @@ async def wipe_demo(db) -> int:
         await db.execute(delete(RpeEntry).where(RpeEntry.event_id.in_(demo_events)))
         await db.execute(delete(Event).where(Event.id.in_(demo_events)))
 
-    # Карта боли висит на wellness_entries, а не на игроке напрямую
+    # Детали опроса имеют FK без ondelete и удаляются до wellness_entries.
     demo_wellness = list(
         (await db.execute(select(WellnessEntry.id).where(WellnessEntry.athlete_id.in_(demo_ids)))).scalars()
     )
     if demo_wellness:
         await db.execute(delete(PainPoint).where(PainPoint.entry_id.in_(demo_wellness)))
+        await db.execute(delete(RecoveryMethodLog).where(RecoveryMethodLog.entry_id.in_(demo_wellness)))
 
     for model, column in DEMO_OWNED:
         await db.execute(delete(model).where(getattr(model, column).in_(demo_ids)))
