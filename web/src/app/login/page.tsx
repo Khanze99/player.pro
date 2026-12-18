@@ -10,6 +10,22 @@ import { useRouter } from "next/navigation";
 
 type Step = "identifier" | "code";
 
+async function submitOtp(step: "request" | "verify", payload: { identifier: string; code?: string }) {
+  const res = await fetch(`/api/auth/otp/${step}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => null);
+  const data = await res?.json().catch(() => null);
+  if (!res || !data || res.status >= 500) {
+    throw new Error("Сервис входа временно недоступен. Попробуйте ещё раз.");
+  }
+  if (!res.ok || (step === "request" ? data.sent : data.ok) !== true) {
+    const fallback = step === "request" ? "Не удалось отправить код" : "Неверный код";
+    throw new Error(typeof data.detail === "string" ? data.detail : fallback);
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>("identifier");
@@ -23,13 +39,7 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: identifier.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail ?? "Не удалось отправить код");
+      await submitOtp("request", { identifier: identifier.trim() });
       setStep("code");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка");
@@ -43,13 +53,7 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: identifier.trim(), code: code.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail ?? "Неверный код");
+      await submitOtp("verify", { identifier: identifier.trim(), code: code.trim() });
       router.push("/teams");
       router.refresh();
     } catch (err) {
