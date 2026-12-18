@@ -264,20 +264,37 @@ async def require_team_athlete_reader(
     if viewer.org_id != team.org_id:
         raise HTTPException(status_code=404, detail="Команда не найдена")
     await require_team_staff(db, viewer, team_id)
+    await _active_team_athlete(db, team, athlete_id)
+    return team
+
+
+async def require_diary_coach(
+    db: AsyncSession, viewer: User, team_id: uuid.UUID, athlete_id: uuid.UUID
+) -> TeamMembership:
+    """Только тренер выбранной команды. Глобальная роль не заменяет командную."""
+    team = await get_team(db, team_id)
+    if viewer.org_id != team.org_id:
+        raise HTTPException(status_code=404, detail="Команда не найдена")
+    if await get_team_role(db, viewer.id, team_id) not in COACH_ROLES:
+        raise _forbidden()
+    return await _active_team_athlete(db, team, athlete_id)
+
+
+async def _active_team_athlete(db: AsyncSession, team: Team, athlete_id: uuid.UUID) -> TeamMembership:
     athlete = await db.scalar(
-        select(User.id)
-        .join(TeamMembership, TeamMembership.user_id == User.id)
+        select(TeamMembership)
+        .join(User, TeamMembership.user_id == User.id)
         .where(
             User.id == athlete_id,
             User.org_id == team.org_id,
             User.status == "active",
-            TeamMembership.team_id == team_id,
+            TeamMembership.team_id == team.id,
             TeamMembership.team_role == TeamRole.athlete,
         )
     )
     if athlete is None:
         raise HTTPException(status_code=404, detail="Игрок не найден в команде")
-    return team
+    return athlete
 
 
 async def can_view_team_cycle(db: AsyncSession, viewer: User, team: Team, athlete_id: uuid.UUID) -> bool:
@@ -501,7 +518,8 @@ async def ensure_can_manage_season_stats(db: AsyncSession, viewer: User, athlete
 
 
 # ---------------------------------------------------------------- тренировки
-# Шаблоны и личные тренировки строго личные (docs/plan-workout-builder.md): только
+# В дневнике тренера отдельно доступна сводка выполненных подходов.
+# Полные шаблоны и личные сессии (docs/plan-workout-builder.md): только
 # владелец, роли и команды доступа не дают. Исключение, этап 2 плана: список
 # упражнений командного события и выполнения по нему. Их видит команда события
 # (штаб и назначенные игроки), правят тренеры команды, выполнения игроков читает

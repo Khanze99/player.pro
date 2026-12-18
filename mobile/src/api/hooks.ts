@@ -1,5 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { WellnessHistory } from './wellnessHistory';
+import { activeTeamStore } from '../auth/activeTeam';
+import { diarySections, type AthleteDiary } from './diary';
 import { api, apiBlobUri, patch, post, upload } from './client';
 import type {
   AppNotification,
@@ -781,3 +784,35 @@ export function useDiscardSession() {
   });
 }
 
+
+export function useDiaryAccess() {
+  const me = useMe();
+  const features = useFeatures();
+  const teamId = activeTeamStore((s) => s.activeTeamId);
+  return { teamId, sections: diarySections(me.data?.teams, teamId, features.data) };
+}
+
+export const useAthleteDiary = (teamId: string, athleteId: string, end: string, enabled: boolean) =>
+  useQuery({
+    enabled,
+    queryKey: ['athlete-diary', teamId, athleteId, end],
+    queryFn: () => api<AthleteDiary>(`/teams/${teamId}/athletes/${athleteId}/diary?end=${end}`),
+    gcTime: 0,
+    staleTime: 0,
+  });
+
+export const useTeamWellnessHistory = (
+  teamId: string, athleteId: string, period: {from: string; to: string} | null, enabled: boolean,
+) => useQuery({
+  enabled,
+  queryKey: ['wellness-history', teamId, athleteId, period],
+  // Оставляем график смонтированным при смене периода только для того же игрока и команды.
+  placeholderData: (previous, query) =>
+    query?.queryKey[1] === teamId && query.queryKey[2] === athleteId ? previous : undefined,
+  queryFn: () => api<WellnessHistory>(
+    `/analytics/athletes/${athleteId}/wellness-history?team_id=${teamId}` +
+    (period ? `&date_from=${period.from}&date_to=${period.to}` : ''),
+  ),
+  gcTime: 0,
+  staleTime: 0,
+});

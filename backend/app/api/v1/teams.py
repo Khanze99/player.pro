@@ -1,10 +1,12 @@
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, UploadFile
 
 from app.api.deps import CurrentUser, DbSession
 from app.config import settings
 from app.core import authz
+from app.schemas.diary import AthleteDiary
 from app.schemas.team import (
     LocationIn,
     LocationOut,
@@ -15,7 +17,7 @@ from app.schemas.team import (
     TeamUpdateIn,
     TransferIn,
 )
-from app.services import avatar_service, teams_service
+from app.services import avatar_service, diary_service, teams_service
 
 router = APIRouter(prefix="/teams", tags=["teams"])
 
@@ -89,3 +91,11 @@ async def create_location(team_id: uuid.UUID, data: LocationIn, user: CurrentUse
 async def list_locations(team_id: uuid.UUID, user: CurrentUser, db: DbSession):
     await authz.require_team_member(db, user, team_id)
     return await teams_service.list_locations(db, team_id)
+
+
+@router.get("/{team_id}/athletes/{athlete_id}/diary", response_model=AthleteDiary)
+async def athlete_diary(
+    team_id: uuid.UUID, athlete_id: uuid.UUID, end: date, user: CurrentUser, db: DbSession
+):
+    member = await authz.require_diary_coach(db, user, team_id, athlete_id)
+    return await diary_service.week(db, member, end)

@@ -1,4 +1,4 @@
-// Плоская навигация (дизайн-ТЗ, раздел 3): у каждой роли по 4 вкладки.
+// Плоская навигация (дизайн-ТЗ, раздел 3): набор вкладок зависит от роли.
 // Жёсткий гейт: пока сессия не активна, табы не рендерятся вовсе.
 // Staff/админ видят Squad Status вместо игрового «Дома» и «Дашборд» вместо «Истории».
 
@@ -12,6 +12,7 @@ import { useFeatures, useMe, useMyTeams } from '@/api/hooks';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { session } from '@/auth/session';
 import { AppleIcon, CalendarIcon, ChartIcon, GridIcon, HomeIcon, UserIcon } from '@/components/Icons';
+import { diarySections } from '@/api/diary';
 import { HomeTabBar } from '@/components/HomeTabBar';
 
 export default function TabsLayout() {
@@ -93,6 +94,14 @@ export default function TabsLayout() {
           href: isStaff ? undefined : null,
           title: t('tabs.dashboard'),
           tabBarIcon: ({ color }) => <GridIcon color={String(color)} />,
+        }}
+      />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          href: isStaff && diarySections(me.data?.teams, activeTeamId, features.data).length ? undefined : null,
+          title: t('diary.title'),
+          tabBarIcon: ({ color }) => <ChartIcon color={String(color)} />,
         }}
       />
       <Tabs.Screen

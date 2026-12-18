@@ -1,7 +1,7 @@
 // Дневник питания (этап 2, docs/plan-women-health-nutrition.md).
 //
 // Вкладка «Питание» — только для игрока и пользователя без организации.
-// Дневник строго личный: витрин для тренера и врача нет ни на клиенте, ни на бэке.
+// Тренеру доступны только блюда и порции в аналитике.
 // Вкладка скрыта фича-флагом с сервера — включается без релиза в сторы.
 
 import { useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   todayISO,
+  useMe,
   useCopyMeal,
   useDeleteFoodEntry,
   useNutritionDay,
@@ -199,6 +200,7 @@ export default function Nutrition() {
   const styles = useStyles(makeStyles);
   const { t, i18n } = useTranslation();
   const [day, setDay] = useState(todayISO());
+  const me = useMe();
   const nutritionDay = useNutritionDay(day);
 
   const dateLabel = new Date(day).toLocaleDateString(i18n.language, {
@@ -215,6 +217,9 @@ export default function Nutrition() {
           <TeamBadge />
         </View>
 
+        {me.data?.teams.some((team) => team.team_role === 'athlete') && (
+          <Text style={styles.cardHint}>{t('diary.mealNotice')}</Text>
+        )}
         <View style={styles.dayNav}>
           <Pressable
             onPress={() => setDay(shiftDay(day, -1))}

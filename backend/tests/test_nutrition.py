@@ -1,8 +1,4 @@
-"""Питание: снапшот нутриентов, витрины штаба, защита от агрессивного дефицита.
-
-Ключевое здесь — тренер не получает калории ни при каком согласии: счётчик
-калорий у спортсменов связан с риском РПП (docs/plan-women-health-nutrition.md).
-"""
+"""Личный дневник питания. Отчёт тренера проверяет test_diary.py."""
 
 import uuid
 from datetime import date, timedelta
@@ -289,8 +285,8 @@ async def test_target_roundtrip(db):
 # ------------------------------------------------------------------ витрины
 
 
-async def test_no_staff_endpoint_for_nutrition(client, db):
-    """Дневник строго личный: витрин для тренера и врача не существует."""
+async def test_no_direct_staff_access_to_personal_nutrition(client, db):
+    """Тренерский отчёт запрашивается только в контексте команды."""
     world = await _world(db)
     coach = await register_user(client, world["coach"].email, "coach-device-01")
     athlete_id = world["athlete"].id

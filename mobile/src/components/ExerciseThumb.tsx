@@ -5,11 +5,11 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { useExerciseMedia } from '@/api/hooks';
-import type { Exercise, ExerciseShort } from '@/api/types';
+import type { Exercise } from '@/api/types';
 import { type Theme, useStyles } from '@/theme';
 
 interface Props {
-  exercise: ExerciseShort | Exercise;
+  exercise: Pick<Exercise, 'id' | 'has_image'> & { has_gif?: boolean };
   size?: number;
   /** GIF вместо статичной картинки (карточка упражнения) */
   animated?: boolean;
@@ -17,7 +17,7 @@ interface Props {
 
 export function ExerciseThumb({ exercise, size = 56, animated = false }: Props) {
   const styles = useStyles(makeStyles);
-  const available = animated ? 'has_gif' in exercise && exercise.has_gif : exercise.has_image;
+  const available = animated ? !!exercise.has_gif : exercise.has_image;
   const media = useExerciseMedia(exercise.id, animated ? 'gif' : 'image', available);
   return (
     <View style={[styles.box, { width: size, height: size }]}>

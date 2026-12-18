@@ -1,6 +1,6 @@
 // Приватность и согласия (152-ФЗ, ст. 10 — специальные категории персданных).
 //
-// Настройки управляют только циклом и питанием. Рост, вес, ИМТ и цель
+// Настройки управляют только циклом. Рост, вес, ИМТ и цель
 // доступны штабу своей команды без отдельного переключателя.
 
 import { useRouter } from 'expo-router';
@@ -31,7 +31,6 @@ export default function Privacy() {
 
   const scopes: ConsentScope[] = [
     ...(features.data?.cycle && profile.data?.sex === 'female' ? (['cycle'] as const) : []),
-    ...(features.data?.nutrition ? (['nutrition'] as const) : []),
   ];
 
   const audienceFor = (scope: ConsentScope): ConsentAudience =>
@@ -63,6 +62,9 @@ export default function Privacy() {
 
           {scopes.length === 0 ? <Text style={styles.scopeHint}>{t('privacy.empty')}</Text> : null}
 
+          {features.data?.workouts && <Text style={styles.scopeHint}>{t('diary.workoutNotice')}</Text>}
+          {features.data?.nutrition && <Text style={styles.scopeHint}>{t('diary.mealNotice')}</Text>}
+
           {scopes.map((scope) => (
             <View key={scope} style={styles.card}>
               <MicroLabel>{t(`privacy.scope.${scope}`)}</MicroLabel>
@@ -80,8 +82,8 @@ export default function Privacy() {
             </View>
           ))}
 
-          <Text style={styles.legal}>{t('privacy.legal')}</Text>
-          {consents.data ? (
+          {scopes.length > 0 && <Text style={styles.legal}>{t('privacy.legal')}</Text>}
+          {scopes.length > 0 && consents.data ? (
             <Text style={styles.version}>
               {t('privacy.policyVersion')}: {consents.data.policy_version}
             </Text>

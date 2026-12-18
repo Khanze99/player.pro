@@ -6,7 +6,7 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useActiveSession, useFeatures, useMyWorkouts } from '@/api/hooks';
+import { useActiveSession, useFeatures, useMe, useMyWorkouts } from '@/api/hooks';
 import { Button } from '@/components/Button';
 import { ChevronIcon, CloseIcon } from '@/components/Icons';
 import { Screen } from '@/components/Screen';
@@ -19,6 +19,7 @@ export default function Workouts() {
   const { t } = useTranslation();
   const router = useRouter();
 
+  const me = useMe();
   const features = useFeatures();
   const enabled = features.data?.workouts === true;
   const workouts = useMyWorkouts(enabled);
@@ -56,6 +57,9 @@ export default function Workouts() {
           </Pressable>
         ) : null}
 
+        {enabled && me.data?.teams.some((team) => team.team_role === 'athlete') && (
+          <Text style={styles.hint}>{t('diary.workoutNotice')}</Text>
+        )}
         {features.isPending || (enabled && workouts.isPending) ? (
           <ActivityIndicator color={th.textMuted} />
         ) : !enabled ? (

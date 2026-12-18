@@ -143,7 +143,7 @@ export default function Profile() {
   const isStaff = me.data != null && !isPlayer && me.data.org_id != null;
   const isTeamPlayer = isPlayer && me.data?.org_id != null;
   const canSharePrivate = isTeamPlayer && (
-    features.data?.nutrition || (features.data?.cycle && p?.sex === 'female')
+    features.data?.nutrition || features.data?.workouts || (features.data?.cycle && p?.sex === 'female')
   );
   // Команда» в меню — только если есть из чего выбирать (как и гейт при входе,
   // docs/plan-team-selector.md): рядовой coach должен мочь переключаться так же,
