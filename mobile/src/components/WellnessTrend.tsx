@@ -4,7 +4,7 @@ import Svg, { G, Circle, Line, Polyline, Rect } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
 import {
-  historyRange,
+  type HistoryPeriod,
   lineSegments,
   metrics,
   visibleDays,
@@ -12,18 +12,19 @@ import {
   type WellnessHistory,
 } from '@/api/wellnessHistory';
 import { spacing, type Theme, useStyles, useTheme } from '@/theme';
-import { Segmented } from './Segmented';
+import { HistoryPeriodPicker } from './HistoryPeriodPicker';
 
-const periods = ['7', '14', '28'] as const;
 const y = (value: number) => 158 - (value - 1) * 16;
 const lower = (key: Metric) => key === 'stress' || key === 'soreness';
 
 export function WellnessTrend({
   data,
+  loading,
   onPeriod,
 }: {
   data: WellnessHistory;
-  onPeriod: (period: ReturnType<typeof historyRange> | null) => void;
+  loading: boolean;
+  onPeriod: (period: HistoryPeriod) => void;
 }) {
   const { t, i18n } = useTranslation();
   const th = useTheme();
@@ -60,27 +61,25 @@ export function WellnessTrend({
       old.includes(key) ? (old.length === 1 ? old : old.filter((k) => k !== key)) : [...old, key],
     );
   }
-  if (!day) return <Text style={s.note}>{t('dashboard.noData')}</Text>;
+  const picker = (
+    <HistoryPeriodPicker
+      value={{ from: data.date_from, to: data.date_to }}
+      today={data.today}
+      loading={loading}
+      onChange={(next) => {
+        setSelected('');
+        onPeriod(next);
+      }}
+    />
+  );
+  if (!day) return <>{picker}<Text style={s.note}>{t('dashboard.noData')}</Text></>;
   return (
     <>
-      <Segmented
-        options={periods}
-        value={periods.find((p) => Number(p) === days.length) ?? '7'}
-        labelFor={(p) => t('dashboard.days', { n: Number(p) })}
-        onSelect={(p) => {
-          setSelected('');
-          onPeriod(p === '7' ? null : historyRange(data.today, Number(p)));
-        }}
-      />
+      {picker}
       <View style={s.card}>
-        <View style={s.row}>
-          <Text style={s.title}>
-            {date(data.date_from)} – {date(data.date_to)}
-          </Text>
-          <Text style={s.note}>
-            {t('trend.filled', { n: days.filter((d) => d.values).length, total: days.length })}
-          </Text>
-        </View>
+        <Text style={s.title}>
+          {t('trend.filled', { n: days.filter((d) => d.values).length, total: days.length })}
+        </Text>
         <Text style={s.note}>{t('trend.choose')}</Text>
         <View style={s.wrap}>
           {metrics.map((key) => {
@@ -120,6 +119,7 @@ export function WellnessTrend({
             ))}
           </View>
           <ScrollView
+            key={data.date_from + data.date_to}
             horizontal
             ref={scroll}
             showsHorizontalScrollIndicator={false}

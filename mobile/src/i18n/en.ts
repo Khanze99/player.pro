@@ -434,6 +434,8 @@ const en: typeof ru = {
     next: 'Next',
   },
   calendar: {
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
     title: 'Calendar',
     empty: 'No events on this day',
     create: 'New event',
@@ -554,6 +556,9 @@ const en: typeof ru = {
     averagePeriodLength: 'Period length, days',
   },
   trend: {
+    chooseDates: 'Choose dates',
+    firstDate: 'Choose two dates for a period of up to 90 days.',
+    secondDate: 'Choose the second date. Tap the same date for a single day.',
     filled: 'Surveys {{n}}/{{total}}',
     choose: 'Select one or more metrics. Arrows indicate the better direction.',
     average: 'Team average · dashed',

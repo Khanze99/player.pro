@@ -22,10 +22,21 @@ export function visibleDays(data: WellnessHistory) {
   return data.days.filter((d) => d.date >= data.date_from && d.date <= data.date_to);
 }
 
-export function historyRange(end: string, count: number) {
-  const day = new Date(end + 'T12:00:00Z');
-  day.setUTCDate(day.getUTCDate() - count + 1);
-  return { from: day.toISOString().slice(0, 10), to: end };
+export type HistoryPeriod = { from: string; to: string };
+
+// Сервер ограничивает период 90 календарными днями, включая обе границы.
+// Сдвигаем ISO-даты без перехода в часовой пояс устройства.
+export function historyBounds(today: string, anchor: string | null) {
+  const earliest = '1970-01-01';
+  if (!anchor) return { minDate: earliest, maxDate: today };
+  const shift = (offset: number) => {
+    const day = new Date(anchor + 'T12:00:00Z');
+    day.setUTCDate(day.getUTCDate() + offset);
+    return day.toISOString().slice(0, 10);
+  };
+  const first = shift(-89);
+  const last = shift(89);
+  return { minDate: first < earliest ? earliest : first, maxDate: last > today ? today : last };
 }
 
 export function lineSegments(values: (number | null)[]) {

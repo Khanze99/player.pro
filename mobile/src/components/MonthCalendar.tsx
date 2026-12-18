@@ -12,7 +12,11 @@ import { spacing, type Theme, useStyles, useTheme } from '@/theme';
 interface Props {
   month: Date; // любой день нужного месяца
   selected: string; // локальная ISO-дата
-  marks: Record<string, string[]>; // дата → цвета точек (до 3 рисуем)
+  selectedEnd?: string;
+  minDate?: string;
+  maxDate?: string;
+  today?: string;
+  marks?: Record<string, string[]>; // дата → цвета точек (до 3 рисуем)
   // Дни месячных (отмечаются в опросе, cycle.on_period) — неяркая красная
   // подложка ячейки, без точки и без тапа: просто видно, без взаимодействия.
   periodDays?: Set<string>;
@@ -23,6 +27,10 @@ interface Props {
 export function MonthCalendar({
   month,
   selected,
+  selectedEnd,
+  minDate,
+  maxDate,
+  today,
   marks,
   periodDays,
   onSelectDay,
@@ -30,8 +38,11 @@ export function MonthCalendar({
 }: Props) {
   const th = useTheme();
   const styles = useStyles(makeStyles);
-  const { i18n } = useTranslation();
-  const todayIso = toLocalISO(new Date());
+  const { i18n, t } = useTranslation();
+  const todayIso = today ?? toLocalISO(new Date());
+  const currentMonth = toLocalISO(month).slice(0, 7);
+  const atStart = !!minDate && currentMonth <= minDate.slice(0, 7);
+  const atEnd = !!maxDate && currentMonth >= maxDate.slice(0, 7);
 
   const { title, weekdays, cells } = useMemo(() => {
     const year = month.getFullYear();
@@ -69,9 +80,11 @@ export function MonthCalendar({
       <View style={styles.header}>
         <Pressable
           onPress={() => onChangeMonth(-1)}
+          disabled={atStart}
+          accessibilityLabel={t('calendar.previousMonth')}
           hitSlop={10}
           accessibilityRole="button"
-          style={styles.navButton}
+          style={[styles.navButton, atStart && styles.disabled]}
         >
           <View style={{ transform: [{ rotate: '180deg' }] }}>
             <ChevronIcon color={th.textMuted} />
@@ -80,9 +93,11 @@ export function MonthCalendar({
         <Text style={styles.title}>{title}</Text>
         <Pressable
           onPress={() => onChangeMonth(1)}
+          disabled={atEnd}
+          accessibilityLabel={t('calendar.nextMonth')}
           hitSlop={10}
           accessibilityRole="button"
-          style={styles.navButton}
+          style={[styles.navButton, atEnd && styles.disabled]}
         >
           <ChevronIcon color={th.textMuted} />
         </Pressable>
@@ -99,21 +114,26 @@ export function MonthCalendar({
       <View style={styles.grid}>
         {cells.map((cell, i) => {
           if (!cell) return <View key={i} style={styles.cell} />;
-          const isSelected = cell.iso === selected;
+          const isSelected = cell.iso === selected || cell.iso === selectedEnd;
+          const inRange = !!selectedEnd && cell.iso > selected && cell.iso < selectedEnd;
+          const disabled = (!!minDate && cell.iso < minDate) || (!!maxDate && cell.iso > maxDate);
           const isToday = cell.iso === todayIso;
           const isPeriod = periodDays?.has(cell.iso) ?? false;
-          const dots = marks[cell.iso]?.slice(0, 3) ?? [];
+          const dots = marks?.[cell.iso]?.slice(0, 3) ?? [];
           return (
             <Pressable
               key={i}
-              style={styles.cell}
+              style={[styles.cell, disabled && styles.disabled]}
+              disabled={disabled}
               onPress={() => onSelectDay(cell.iso)}
               accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={cell.iso}
+              accessibilityState={{ selected: isSelected || inRange, disabled }}
             >
               <View
                 style={[
                   styles.dayWrap,
+                  inRange && { backgroundColor: `${th.brandOn}20` },
                   isPeriod && !isSelected && { backgroundColor: `${th.risk}26` },
                   isSelected && styles.daySelected,
                 ]}
@@ -127,11 +147,13 @@ export function MonthCalendar({
                 >
                   {cell.day}
                 </Text>
-                <View style={styles.dots}>
-                  {dots.map((dotColor, j) => (
-                    <View key={j} style={[styles.dot, { backgroundColor: dotColor }]} />
-                  ))}
-                </View>
+                {marks && (
+                  <View style={styles.dots}>
+                    {dots.map((dotColor, j) => (
+                      <View key={j} style={[styles.dot, { backgroundColor: dotColor }]} />
+                    ))}
+                  </View>
+                )}
               </View>
             </Pressable>
           );
@@ -156,6 +178,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     marginBottom: spacing.m,
   },
   navButton: { padding: spacing.s },
+  disabled: { opacity: 0.3 },
   title: { fontFamily: th.font.semibold, fontSize: 13, color: th.text, letterSpacing: 1.2 },
   week: { flexDirection: 'row', marginBottom: spacing.s },
   weekday: {
@@ -170,6 +193,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 },
   dayWrap: {
     width: 40,
+    maxWidth: '100%',
     height: 44,
     borderRadius: th.radius.control,
     alignItems: 'center',

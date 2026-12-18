@@ -438,6 +438,8 @@ const es: typeof ru = {
     next: 'Siguiente',
   },
   calendar: {
+    previousMonth: 'Mes anterior',
+    nextMonth: 'Mes siguiente',
     title: 'Calendario',
     empty: 'No hay eventos este día',
     create: 'Nuevo evento',
@@ -558,6 +560,9 @@ const es: typeof ru = {
     averagePeriodLength: 'Duración de la menstruación, días',
   },
   trend: {
+    chooseDates: 'Elegir fechas',
+    firstDate: 'Elige dos fechas para un periodo de hasta 90 días.',
+    secondDate: 'Elige la segunda fecha. Para un solo día, toca la misma fecha.',
     filled: 'Encuestas {{n}}/{{total}}',
     choose: 'Elige uno o varios indicadores. Las flechas indican la dirección favorable.',
     average: 'Media del equipo · discontinua',

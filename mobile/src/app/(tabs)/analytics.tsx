@@ -244,7 +244,7 @@ function Week({
         history.isError ? (
           <Retry retry={() => void history.refetch()} />
         ) : history.data ? (
-          <WellnessTrend data={history.data} onPeriod={setPeriod} />
+          <WellnessTrend data={history.data} loading={history.isPlaceholderData} onPeriod={setPeriod} />
         ) : (
           <ActivityIndicator />
         )

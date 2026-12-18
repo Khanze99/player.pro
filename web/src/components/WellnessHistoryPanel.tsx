@@ -235,7 +235,6 @@ export function WellnessHistoryPanel({ teamId, athleteId }: { teamId: string; at
     <div className={styles.toolbar}>
       <div><h2 id={headingId} className={styles.title}>История состояния</h2><p className={styles.hint}>Как менялись ответы перед тренировкой и игрой</p></div>
       <div className={styles.periodControls}>
-        <div className={styles.presets} aria-label="Быстрый выбор периода">{[7, 14, 28].map(count => <button type="button" key={count} className={styles.secondary} disabled={!data} aria-pressed={!!data && actualPeriod?.to === data.today && actualPeriod.from === shiftDay(data.today, 1 - count)} onClick={() => changePeriod({ from: shiftDay(data!.today, 1 - count), to: data!.today })}>{count} дней</button>)}</div>
         <form onSubmit={applyPeriod} className={styles.dateRange}>
           <label>С<input className={styles.input} type="date" aria-label="Начало периода" min="1970-01-01" max={data?.today} value={inputs?.from ?? ""} disabled={!data} onChange={event => setDraftPeriod({ from: event.target.value, to: inputs?.to ?? "" })} /></label>
           <label>По<input className={styles.input} type="date" aria-label="Конец периода" min="1970-01-01" max={data?.today} value={inputs?.to ?? ""} disabled={!data} onChange={event => setDraftPeriod({ from: inputs?.from ?? "", to: event.target.value })} /></label>

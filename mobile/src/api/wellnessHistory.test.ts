@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { historyRange, lineSegments, visibleDays } from './wellnessHistory';
+import { historyBounds, lineSegments, visibleDays } from './wellnessHistory';
 
 test('пропуски не соединяются и одиночные ответы остаются видимыми', () => {
   expect(lineSegments([null, 8, null, 2, 4, null])).toEqual([
@@ -12,9 +12,18 @@ test('пропуски не соединяются и одиночные отв�
   expect(lineSegments([null, null])).toEqual([]);
 });
 
-test('период отсчитывается от даты команды включительно', () => {
-  expect(historyRange('2027-01-03', 14)).toEqual({ from: '2026-12-21', to: '2027-01-03' });
-  expect(historyRange('2024-03-01', 28).from).toBe('2024-02-03');
+test('границы периода учитывают сегодняшнюю дату команды и начало 1970 года', () => {
+  const today = '2027-01-03';
+  expect(historyBounds(today, null)).toEqual({ minDate: '1970-01-01', maxDate: today });
+  expect(historyBounds(today, today)).toEqual({ minDate: '2026-10-06', maxDate: today });
+  expect(historyBounds(today, '1970-01-01')).toEqual({ minDate: '1970-01-01', maxDate: '1970-03-31' });
+});
+
+test('можно выбрать до 90 дней в обе стороны, включая 29 февраля', () => {
+  expect(historyBounds('2026-12-18', '2024-03-01')).toEqual({
+    minDate: '2023-12-03',
+    maxDate: '2024-05-29',
+  });
 });
 
 test('дни до начала периода из контекста матча скрыты', () => {
