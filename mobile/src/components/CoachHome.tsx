@@ -16,9 +16,7 @@ import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { RefreshableScroll } from '@/components/PullToRefresh';
 import { Screen } from '@/components/Screen';
 import { StatTile } from '@/components/StatTile';
-import { NotificationBell } from '@/components/NotificationBell';
-import { TeamBadge } from '@/components/TeamBadge';
-import { ScreenTitle } from '@/components/Typography';
+import { HomeHeader } from '@/components/HomeHeader';
 import { loadZoneColor, readinessColor, spacing, type Theme, useStyles, useTheme } from '@/theme';
 
 function availabilityColor(status: SquadPlayer['availability'], th: Theme): string {
@@ -116,7 +114,7 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
 export function CoachHome() {
   const th = useTheme();
   const styles = useStyles(makeStyles);
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -130,10 +128,6 @@ export function CoachHome() {
   const riskCount = players.filter((p) => p.readiness_zone === 'red' || p.active_injury).length;
   const filledCount = players.filter((p) => p.wellness_filled).length;
 
-  const dateLabel = new Date()
-    .toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
-    .toUpperCase();
-
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void qc.invalidateQueries().finally(() => setRefreshing(false));
@@ -142,16 +136,7 @@ export function CoachHome() {
   return (
     <Screen>
       <RefreshableScroll refreshing={refreshing} onRefresh={onRefresh} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.date}>{dateLabel}</Text>
-            <ScreenTitle>{t('coach.title')}</ScreenTitle>
-          </View>
-          <View style={styles.headerRight}>
-            <TeamBadge inline />
-            <NotificationBell />
-          </View>
-        </View>
+        <HomeHeader title={t('coach.title')} />
 
         <View style={styles.tiles}>
           <StatTile label={t('coach.ready')} value={String(readyCount)} accent={th.good} />
@@ -182,29 +167,7 @@ export function CoachHome() {
 
 const makeStyles = (th: Theme) => StyleSheet.create({
   content: { padding: spacing.screen, paddingBottom: 40 },
-  header: {
-    marginBottom: spacing.l,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: spacing.s,
-    marginTop: -6,
-    maxWidth: '60%',
-    flexShrink: 1,
-  },
-  date: {
-    fontFamily: th.font.semibold,
-    fontSize: 11,
-    color: th.textMuted,
-    letterSpacing: 1.4,
-    marginBottom: 4,
-  },
-  tiles: { flexDirection: 'row', gap: spacing.s, marginBottom: spacing.l },
+  tiles: { flexDirection: 'row', gap: spacing.s, marginVertical: spacing.l },
   list: {
     backgroundColor: th.surface,
     borderWidth: 1,

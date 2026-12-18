@@ -461,7 +461,7 @@ export default function Dashboard() {
     <Screen>
       <RefreshableScroll refreshing={refreshing} onRefresh={onRefresh} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <View>
+          <View style={styles.heading}>
             <Text style={styles.date}>{dateLabel}</Text>
             <ScreenTitle>{t('dashboard.title')}</ScreenTitle>
           </View>
@@ -491,6 +491,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  heading: { flexShrink: 1, minWidth: 0 },
   date: {
     fontFamily: th.font.semibold,
     fontSize: 11,

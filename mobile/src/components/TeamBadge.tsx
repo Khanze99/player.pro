@@ -35,10 +35,7 @@ export function TeamBadge({ showPersonal = false, teamName: explicitTeam, inline
   // Явная команда (экраны со своим гейтом/пропсом) > выбранная в сторе (staff
   // с несколькими командами) > первая из списка (игрок — у него она обычно одна).
   const activeTeam = teams.data?.find((team) => team.id === activeTeamId) ?? teams.data?.[0];
-  // В тесной шапке с колокольчиком: короткое имя, если админ его задал; иначе
-  // полное название в одну строку, что не влезло, уходит в многоточие.
-  const shortName = inline && !explicitTeam ? activeTeam?.short_name : null;
-  const teamName = explicitTeam ?? shortName ?? activeTeam?.name;
+  const teamName = explicitTeam ?? activeTeam?.name;
   const logo = logoUri(branding);
   if (!teamName && !showPersonal) return null;
 
@@ -51,11 +48,9 @@ export function TeamBadge({ showPersonal = false, teamName: explicitTeam, inline
   const dotColor = { backgroundColor: dotTone, shadowColor: dotTone };
 
   return (
-    <View style={[styles.wrap, inline && styles.inline]}>
+    <View style={[styles.wrap, !inline && styles.standalone]}>
       {withLogo ? null : <View style={[styles.dot, dotColor]} />}
-      <Text style={styles.label} numberOfLines={1}>
-        {label}
-      </Text>
+      <Text style={styles.label}>{label}</Text>
       {withLogo ? (
         <Image
           source={{ uri: logo }}
@@ -70,9 +65,25 @@ export function TeamBadge({ showPersonal = false, teamName: explicitTeam, inline
 }
 
 const makeStyles = (th: Theme) => StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, maxWidth: '55%' },
-  inline: { maxWidth: undefined, flexShrink: 1, justifyContent: 'flex-end' },
-  label: { fontFamily: th.font.semibold, fontSize: 10.5, color: th.text, letterSpacing: 1, flexShrink: 1 },
+  wrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.s,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  // В PWA maxWidth: undefined не отменяет процентный лимит из базового стиля.
+  standalone: { maxWidth: '55%', marginLeft: spacing.s },
+  label: {
+    fontFamily: th.font.semibold,
+    fontSize: 10.5,
+    color: th.text,
+    letterSpacing: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    textAlign: 'right',
+  },
   // Герб вписан в квадрат по длинной стороне, поэтому без скругления и обрезки
   logo: { width: 24, height: 24 },
   dot: {

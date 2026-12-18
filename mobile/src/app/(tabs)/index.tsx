@@ -35,8 +35,7 @@ import type { AthleteProfile, RpeEntry, RpeSession, WeightGoal, WellnessEntry } 
 import { ActionCard } from '@/components/ActionCard';
 import { ActivityHeatmap } from '@/components/ActivityHeatmap';
 import { Button } from '@/components/Button';
-import { NotificationBell } from '@/components/NotificationBell';
-import { TeamBadge } from '@/components/TeamBadge';
+import { HomeHeader } from '@/components/HomeHeader';
 import { CoachHome } from '@/components/CoachHome';
 import { Guide } from '@/components/Guide';
 import { BoltIcon, SunIcon } from '@/components/Icons';
@@ -316,10 +315,6 @@ function PlayerHome() {
 
   // Здороваемся по имени, а не по display-name «Фамилия Имя»
   const firstName = me.data?.first_name || undefined;
-  const dateLabel = new Date()
-    .toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
-    .toUpperCase();
-
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void qc.invalidateQueries().finally(() => setRefreshing(false));
@@ -331,18 +326,7 @@ function PlayerHome() {
   return (
     <Screen glowColor={todayMetric?.readiness != null ? zoneColor : th.brand}>
       <RefreshableScroll refreshing={refreshing} onRefresh={onRefresh} contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.date}>{dateLabel}</Text>
-            <Text style={styles.greeting}>
-              {firstName ? t('home.greeting', { name: firstName }) : t('home.greetingNoName')}
-            </Text>
-          </View>
-          <View style={styles.headerRight}>
-            <TeamBadge inline />
-            <NotificationBell />
-          </View>
-        </View>
+        <HomeHeader title={firstName ? t('home.greeting', { name: firstName }) : t('home.greetingNoName')} />
 
         <View style={styles.ringWrap}>
           <ReadinessRing
@@ -404,24 +388,6 @@ function PlayerHome() {
 
 const makeStyles = (th: Theme) => StyleSheet.create({
   content: { padding: spacing.screen, paddingBottom: 40 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  headerRight: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: spacing.s,
-    marginTop: -6,
-    maxWidth: '60%',
-    flexShrink: 1,
-  },
-  date: {
-    fontFamily: th.font.semibold,
-    fontSize: 11,
-    color: th.textMuted,
-    letterSpacing: 1.4,
-    marginBottom: 4,
-  },
-  greeting: { fontFamily: th.font.bold, fontSize: 24, color: th.text, letterSpacing: -0.3 },
   ringWrap: { alignItems: 'center', marginVertical: spacing.xl },
   emptyHint: {
     fontFamily: th.font.regular,
