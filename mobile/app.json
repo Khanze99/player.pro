@@ -2,7 +2,7 @@
   "expo": {
     "name": "PlayerPro",
     "slug": "playerpro",
-    "version": "1.12",
+    "version": "1.13",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "playerpro",
