@@ -340,6 +340,25 @@ done                                                  # все 200
 > никуда не уходит. Реальный приём заявок (письмо/бэкенд-эндпоинт) — отдельная
 > задача, не блокирует публикацию сайта: контакты (`hello@player-pro.ru`) рабочие.
 
+### Лимит загрузки фото профиля
+
+Backend принимает файл аватара до 5 MiB. В HTTP-конфиге и TLS-шаблоне
+`playerpro` для точного пути `/api/v1/users/me/avatar` нужен отдельный
+`client_max_body_size 6m`: кроме файла запрос содержит multipart-заголовки.
+Общий лимит `/api/` остаётся 2m, а заявок `/api/v1/leads` — 16k. Старый общий
+лимит 2m отклоняет большие фотографии с HTML-ошибкой nginx 413 до вызова API.
+
+На действующем HTTPS-стенде обновлять этот location в активном
+`infra/nginx/playerpro.conf`, не заменяя TLS-конфиг его HTTP-вариантом. После
+изменения проверить и перечитать конфигурацию:
+
+```bash
+docker compose -f infra/docker-compose.stand.yml --env-file infra/.env exec nginx nginx -t
+docker compose -f infra/docker-compose.stand.yml --env-file infra/.env exec nginx nginx -s reload
+```
+
+Пересборка APK, backend и миграции БД для этого исправления не нужны.
+
 ## Шаг 5. Домен и TLS
 
 Установочный PWA и standalone на iOS **требуют HTTPS**; HTTPS-страница не может ходить
