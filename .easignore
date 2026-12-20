@@ -1,0 +1,30 @@
+# EAS упаковывает монорепозиторий от корня. Включаем только файлы сборки Expo.
+/*
+!/mobile
+/mobile/*
+!/mobile/app.json
+!/mobile/eas.json
+!/mobile/package.json
+!/mobile/package-lock.json
+!/mobile/babel.config.js
+!/mobile/tsconfig.json
+!/mobile/assets
+!/mobile/public
+!/mobile/src
+
+# При наличии .easignore EAS не читает вложенные .gitignore.
+.git
+node_modules
+.expo
+.DS_Store
+.env
+.env.*
+*.jks
+*.keystore
+*.key
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.test.ts
+*.test.tsx
