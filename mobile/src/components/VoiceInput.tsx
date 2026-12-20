@@ -1,4 +1,3 @@
-import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioStream } from 'expo-audio';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +7,7 @@ import { api, ApiError, API_URL } from '@/api/client';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
 import { OutlineButton } from './OutlineButton';
+import { useVoiceCapture } from './useVoiceCapture';
 import { type Draft, VoiceBuffer, voiceLanguage, voiceRequest } from './voice';
 
 type Props = { form: 'wellness' | 'rpe'; onApply: (draft: Draft) => void };
@@ -88,7 +88,7 @@ export function VoiceInput(props: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  if (Platform.OS === 'web' || (!__DEV__ && !API_URL.startsWith('https://'))) return null;
+  if (!__DEV__ && !API_URL.startsWith('https://')) return null;
   return (
     <View style={{ marginBottom: 16 }}>
       <VoiceAction title={t('voice.title')} onPress={() => setOpen(true)} />
@@ -108,26 +108,20 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
   const [result, setResult] = useState<Result>();
   const buffer = useRef<VoiceBuffer | null>(null);
   const active = useRef(true);
-  const { stream } = useAudioStream({
-    sampleRate: 16000,
-    channels: 1,
-    encoding: 'int16',
-    onBuffer: (b) => buffer.current?.push(b),
-  });
+  const { startCapture, stopCapture } = useVoiceCapture(buffer, close);
   const fail = (message: string) => {
     setError(message);
     setStage('error');
   };
   const stop = useCallback(() => {
-    stream.stop();
-    void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
+    stopCapture();
     if (!buffer.current?.hasSignal) {
       setError(t('voice.silent'));
       setStage('error');
       return;
     }
     setStage('ready');
-  }, [stream, t]);
+  }, [stopCapture, t]);
   useEffect(() => {
     active.current = true;
     const sub = AppState.addEventListener('change', (state) => {
@@ -137,8 +131,6 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
       active.current = false;
       sub.remove();
       buffer.current = null;
-      // useAudioStream releases the native recorder on unmount.
-      void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
     };
   }, [close]);
   useEffect(() => {
@@ -155,16 +147,15 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
   const start = async () => {
     setStage('starting');
     try {
-      const permission = await requestRecordingPermissionsAsync();
-      if (!active.current) return;
-      if (!permission.granted) return fail(t('voice.permission'));
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      if (!active.current) return;
       buffer.current = new VoiceBuffer();
-      await stream.start();
-      if (active.current) setStage('recording');
+      const started = await startCapture();
+      if (!active.current) return;
+      if (!started) {
+        return fail(t(Platform.OS === 'web' ? 'voice.webPermission' : 'voice.permission'));
+      }
+      setStage('recording');
     } catch {
-      fail(t('voice.error'));
+      if (active.current) fail(t('voice.error'));
     }
   };
   const send = async () => {

@@ -164,6 +164,7 @@ const en: typeof ru = {
     review: 'Some details were unclear. Fill the gaps manually.',
     empty: 'No values found. Try saying the scores as numbers.',
     error: 'Voice input unavailable. Enter manually or try later.',
+    webPermission: 'Allow microphone access for this site in your browser settings and try again.',
     permission: 'Allow microphone access in device settings.',
     limit: 'Recording limit reached. Try in an hour.',
   },

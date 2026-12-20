@@ -167,7 +167,7 @@ export default function Wellness() {
           </View>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {features.data?.voice && Platform.OS !== 'web' && (
+          {features.data?.voice && (
             <VoiceInput
               form="wellness"
               onApply={(draft) => {

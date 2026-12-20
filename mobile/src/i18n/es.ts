@@ -168,6 +168,7 @@ const es: typeof ru = {
     review: 'Faltan detalles. Complétalos a mano.',
     empty: 'No se detectaron valores. Indica las puntuaciones con números.',
     error: 'Voz no disponible. Completa a mano o inténtalo más tarde.',
+    webPermission: 'Permite el acceso al micrófono para este sitio en los ajustes del navegador y vuelve a intentarlo.',
     permission: 'Permite el acceso al micrófono en los ajustes.',
     limit: 'Límite alcanzado. Vuelve en una hora.',
   },
