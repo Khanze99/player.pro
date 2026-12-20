@@ -289,64 +289,77 @@ export default function Analytics() {
   const styles = useStyles(makeStyles);
   const { t } = useTranslation();
   const { teamId, sections } = useDiaryAccess();
-  const router = useRouter();
-  const { athlete } = useLocalSearchParams<{ athlete?: string }>();
-  const [search, setSearch] = useState('');
-  const squad = useSquadStatus(sections.length && teamId ? teamId : undefined);
-  const players = squad.data?.players ?? [];
-  const selected = players.find((p) => p.athlete_id === athlete);
-  const filtered = players.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
-  if (!teamId || !sections.length)
-    return (
-      <Screen>
-        <Text style={styles.muted}>{t('diary.unavailable')}</Text>
-      </Screen>
-    );
   return (
     <Screen>
       <View style={styles.header}>
         <ScreenTitle>{t('diary.title')}</ScreenTitle>
         <TeamBadge />
       </View>
-      {squad.isError ? (
-        <Retry retry={() => void squad.refetch()} />
-      ) : squad.isPending ? (
-        <ActivityIndicator />
-      ) : selected ? (
-        <Week
-          key={teamId + selected.athlete_id}
-          teamId={teamId}
-          player={selected}
-          sections={sections}
-          change={() => {
-            setSearch('');
-            router.setParams({ athlete: '' });
-          }}
-        />
+      {teamId && sections.length > 0 ? (
+        <TeamAnalytics key={teamId} teamId={teamId} sections={sections} />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-          <Field
-            label={t('diary.pick')}
-            placeholder={t('diary.search')}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {!filtered.length ? (
-            <Text style={styles.muted}>{t('diary.noPlayers')}</Text>
-          ) : (
-            <View style={styles.card}>
-              {filtered.map((player) => (
-                <Player
-                  key={player.athlete_id}
-                  player={player}
-                  onPress={() => router.setParams({ athlete: player.athlete_id })}
-                />
-              ))}
-            </View>
-          )}
-        </ScrollView>
+        <View style={styles.content}>
+          <Text style={styles.muted}>{t(teamId ? 'diary.unavailable' : 'diary.noTeam')}</Text>
+        </View>
       )}
     </Screen>
+  );
+}
+
+function TeamAnalytics({ teamId, sections }: { teamId: string; sections: DiarySection[] }) {
+  const styles = useStyles(makeStyles);
+  const { t } = useTranslation();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ athlete?: string; team?: string }>();
+  const [search, setSearch] = useState('');
+  const squad = useSquadStatus(teamId);
+  const players = squad.data?.players ?? [];
+  const selected = params.team === teamId && players.find((p) => p.athlete_id === params.athlete);
+  const filtered = players.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+  if (squad.isError) return <Retry retry={() => void squad.refetch()} />;
+  if (squad.isPending) return <ActivityIndicator />;
+  if (!players.length) {
+    return (
+      <View style={styles.content}>
+        <Text style={styles.muted}>{t('coach.empty')}</Text>
+      </View>
+    );
+  }
+  if (selected) return (
+    <Week
+      key={teamId + selected.athlete_id}
+      teamId={teamId}
+      player={selected}
+      sections={sections}
+      change={() => {
+        setSearch('');
+        router.setParams({ athlete: '' });
+      }}
+    />
+  );
+  return (
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <Field
+        label={t('diary.pick')}
+        placeholder={t('diary.search')}
+        value={search}
+        onChangeText={setSearch}
+      />
+      {!filtered.length ? (
+        <Text style={styles.muted}>{t('diary.noPlayers')}</Text>
+      ) : (
+        <View style={styles.card}>
+          {filtered.map((player) => (
+            <Player
+              key={player.athlete_id}
+              player={player}
+              onPress={() => router.setParams({ team: teamId, athlete: player.athlete_id })}
+            />
+          ))}
+        </View>
+      )}
+    </ScrollView>
   );
 }
 

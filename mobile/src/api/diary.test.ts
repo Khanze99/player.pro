@@ -14,16 +14,39 @@ const teams: TeamMembership[] = [
 ];
 const flags = { cycle: false, nutrition: true, workouts: true };
 
-test('аналитика доступна по тренерской роли именно в выбранной команде', () => {
-  for (const id of ['a', 'c', 'e'])
-    expect(diarySections(teams, id, flags)).toEqual(['wellness', 'workouts', 'meals']);
-  for (const id of ['b', 'd', 'f', 'g', 'other', null]) expect(diarySections(teams, id, flags)).toEqual([]);
+const staff = { global_role: 'staff' as const, org_id: 'club', teams };
+const admin = { ...staff, global_role: 'admin' as const };
+const team = (id: string) => ({ id, org_id: 'club' });
+
+test('у тренера полный дневник только в тех командах, где он тренер', () => {
+  for (const id of ['a', 'c', 'e']) {
+    expect(diarySections(staff, team(id), flags)).toEqual(['wellness', 'workouts', 'meals']);
+  }
+  for (const id of ['b', 'f', 'g']) {
+    expect(diarySections(staff, team(id), flags)).toEqual(['wellness']);
+  }
+  for (const id of ['d', 'other']) expect(diarySections(staff, team(id), flags)).toEqual([]);
+});
+
+test('администратор видит состояние во всех своих командах, в том числе без назначения', () => {
+  expect(diarySections(admin, team('empty'), flags)).toEqual(['wellness']);
+  expect(diarySections(admin, team('b'), flags)).toEqual(['wellness']);
+  expect(diarySections(admin, team('a'), flags)).toEqual(['wellness', 'workouts', 'meals']);
+  expect(diarySections(admin, team('empty'))).toEqual(['wellness']);
+});
+
+test('нет доступа к чужой организации, без команды или в режиме игрока', () => {
+  expect(diarySections(admin, { id: 'a', org_id: 'other' }, flags)).toEqual([]);
+  expect(diarySections(admin, undefined, flags)).toEqual([]);
+  expect(diarySections(undefined, team('a'), flags)).toEqual([]);
+  expect(diarySections({ ...staff, global_role: 'player' }, team('a'), flags)).toEqual([]);
+  expect(diarySections({ ...admin, org_id: null }, team('a'), flags)).toEqual([]);
 });
 
 test('выключенные разделы скрыты', () => {
-  expect(diarySections(teams, 'a', { ...flags, workouts: false })).toEqual(['wellness', 'meals']);
-  expect(diarySections(teams, 'a', { ...flags, nutrition: false })).toEqual(['wellness', 'workouts']);
-  expect(diarySections(teams, 'a', { ...flags, nutrition: false, workouts: false })).toEqual(['wellness']);
+  expect(diarySections(staff, team('a'), { ...flags, workouts: false })).toEqual(['wellness', 'meals']);
+  expect(diarySections(staff, team('a'), { ...flags, nutrition: false })).toEqual(['wellness', 'workouts']);
+  expect(diarySections(staff, team('a'))).toEqual(['wellness']);
 });
 
 test('два блока одного упражнения сохраняют порядок и свои подходы', () => {

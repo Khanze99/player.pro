@@ -12,7 +12,6 @@ import { useFeatures, useMe, useMyTeams } from '@/api/hooks';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { session } from '@/auth/session';
 import { AppleIcon, CalendarIcon, ChartIcon, GridIcon, HomeIcon, UserIcon } from '@/components/Icons';
-import { diarySections } from '@/api/diary';
 import { HomeTabBar } from '@/components/HomeTabBar';
 
 export default function TabsLayout() {
@@ -99,7 +98,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="analytics"
         options={{
-          href: isStaff && diarySections(me.data?.teams, activeTeamId, features.data).length ? undefined : null,
+          href: isStaff ? undefined : null,
           title: t('diary.title'),
           tabBarIcon: ({ color }) => <ChartIcon color={String(color)} />,
         }}

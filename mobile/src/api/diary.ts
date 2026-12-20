@@ -1,16 +1,20 @@
 import { isCoach } from './teamRoles';
-import type { Features, MacroTotals, MealType, TeamMembership } from './types';
+import type { Features, MacroTotals, MealType, Me } from './types';
 
 export type DiarySection = 'wellness' | 'workouts' | 'meals';
 
 export function diarySections(
-  teams: TeamMembership[] | undefined,
-  teamId: string | null,
+  me: Pick<Me, 'global_role' | 'org_id' | 'teams'> | undefined,
+  team: { id: string; org_id: string } | undefined,
   features?: Features,
 ): DiarySection[] {
-  const role = teams?.find((team) => team.team_id === teamId)?.team_role;
-  if (!isCoach(role)) return [];
+  if (!me?.org_id || !team || team.org_id !== me.org_id || me.global_role === 'player') return [];
+  const role = me.teams.find((membership) => membership.team_id === team.id)?.team_role;
+  // История состояния доступна штабу и администратору организации.
+  // Дневник тренировок и питания требует роли тренера именно в этой команде.
+  if (me.global_role !== 'admin' && (!role || role === 'athlete')) return [];
   const sections: DiarySection[] = ['wellness'];
+  if (!isCoach(role)) return sections;
   if (features?.workouts) sections.push('workouts');
   if (features?.nutrition) sections.push('meals');
   return sections;

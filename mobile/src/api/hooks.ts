@@ -788,8 +788,12 @@ export function useDiscardSession() {
 export function useDiaryAccess() {
   const me = useMe();
   const features = useFeatures();
-  const teamId = activeTeamStore((s) => s.activeTeamId);
-  return { teamId, sections: diarySections(me.data?.teams, teamId, features.data) };
+  const teams = useMyTeams();
+  const activeTeamId = activeTeamStore((s) => s.activeTeamId);
+  const team = teams.data?.length === 1
+    ? teams.data[0]
+    : teams.data?.find((item) => item.id === activeTeamId);
+  return { teamId: team?.id, sections: diarySections(me.data, team, features.data) };
 }
 
 export const useAthleteDiary = (teamId: string, athleteId: string, end: string, enabled: boolean) =>
