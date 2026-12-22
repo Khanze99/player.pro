@@ -9,9 +9,11 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.actors import SystemAdminActor
+from app.models.appointments import Appointment, AppointmentSlot, AppointmentSlotTeam
 from app.models.enums import (
     COACH_ROLES,
     GLOBAL_ROLE_FOR,
@@ -86,17 +88,17 @@ async def require_team_staff(db: AsyncSession, user: User, team_id: uuid.UUID) -
     return await require_team_role(db, user, team_id, STAFF_ROLES)
 
 
-def birthday_recipient_scope(
+def active_team_staff_scope(
     viewer_id: uuid.UUID | ColumnElement,
     athlete_id: uuid.UUID | ColumnElement,
     team_id: uuid.UUID | ColumnElement,
 ) -> ColumnElement[bool]:
     """Current same-tenant staff/athlete membership, including notification reads."""
-    staff = TeamMembership.__table__.alias("birthday_staff")
-    athlete = TeamMembership.__table__.alias("birthday_athlete")
-    viewer = User.__table__.alias("birthday_viewer")
-    target = User.__table__.alias("birthday_target")
-    team = Team.__table__.alias("birthday_team")
+    staff = TeamMembership.__table__.alias("scope_staff")
+    athlete = TeamMembership.__table__.alias("scope_athlete")
+    viewer = User.__table__.alias("scope_viewer")
+    target = User.__table__.alias("scope_target")
+    team = Team.__table__.alias("scope_team")
     return (
         select(staff.c.user_id)
         .select_from(
@@ -627,3 +629,51 @@ async def require_team_event_staff(db: AsyncSession, user: User, event: Event) -
         if role == "admin" or role in STAFF_ROLES:
             return
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Событие не найдено")
+
+
+async def appointment_teams(db: AsyncSession, user: User, roles: set[TeamRole]) -> dict[uuid.UUID, str]:
+    """Только реальные назначения. Администратор без назначения не принимает."""
+    if user.org_id is None or user.status != UserStatus.active:
+        return {}
+    rows = await db.execute(
+        select(Team.id, Team.name)
+        .join(TeamMembership)
+        .where(
+            Team.org_id == user.org_id,
+            TeamMembership.user_id == user.id,
+            TeamMembership.team_role.in_(roles),
+        )
+        .order_by(Team.name)
+    )
+    return dict(rows.all())
+
+
+def appointment_roles(athlete_id):
+    """Коррелированный запрос по окну. Роль действительна только для общей команды."""
+    staff = aliased(TeamMembership)
+    player = aliased(TeamMembership)
+    specialist = aliased(User)
+    athlete = aliased(User)
+    return (
+        select(staff.team_role)
+        .select_from(AppointmentSlotTeam)
+        .join(Team, Team.id == AppointmentSlotTeam.team_id)
+        .join(staff, staff.team_id == Team.id)
+        .join(player, player.team_id == Team.id)
+        .join(specialist, specialist.id == staff.user_id)
+        .join(athlete, athlete.id == player.user_id)
+        .where(
+            AppointmentSlotTeam.slot_id == AppointmentSlot.id,
+            Team.org_id == AppointmentSlot.org_id,
+            specialist.org_id == Team.org_id,
+            athlete.org_id == Team.org_id,
+            specialist.status == UserStatus.active,
+            athlete.status == UserStatus.active,
+            staff.user_id == AppointmentSlot.specialist_id,
+            staff.team_role.in_(STAFF_ROLES),
+            player.user_id == athlete_id,
+            player.team_role == TeamRole.athlete,
+            player.user_id != staff.user_id,
+        )
+        .correlate(AppointmentSlot, Appointment)
+    )

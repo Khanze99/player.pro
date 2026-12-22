@@ -49,6 +49,12 @@ export function notificationText(n: AppNotification): { title: string; body?: st
         title: `${name} в зоне риска`,
         body: n.reasons.map((r) => reasonLabel[r as AlertReason] ?? r).join(" · "),
       };
+    case "appointment_booked":
+    case "appointment_cancelled":
+      return {
+        title: n.type === "appointment_booked" ? "Новая запись на приём" : "Запись отменена",
+        body: n.appointment_at?.slice(0, 16).replace("T", " · "),
+      };
     case "event_created":
       return { title: `Новое событие: ${event}`, body: when };
     case "event_updated":
@@ -79,6 +85,7 @@ export function notificationText(n: AppNotification): { title: string; body?: st
 
 /** Паспорт игрока для штабных уведомлений; у остальных в вебе перехода нет. */
 export function notificationHref(n: AppNotification): string | null {
+  if (n.appointment_at) return `/appointments/${n.appointment_at.slice(0, 10)}`;
   if (n.athlete && n.team_id) return `/teams/${n.team_id}/athletes/${n.athlete.id}`;
   return null;
 }

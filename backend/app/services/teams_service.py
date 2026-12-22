@@ -10,7 +10,7 @@ from app.models.enums import STAFF_ROLES, TeamRole
 from app.models.team import Location, Team, TeamMembership
 from app.models.user import User, display_name
 from app.schemas.team import LocationIn, MemberOut, TeamCreateIn, TeamUpdateIn, TransferIn
-from app.services import audit_service, availability_service, avatar_service
+from app.services import appointments_service, audit_service, availability_service, avatar_service
 
 
 def _is_staff_role(role: TeamRole) -> bool:
@@ -106,7 +106,9 @@ async def list_my_teams(db: AsyncSession, user: User) -> list[Team]:
     return list(rows.scalars())
 
 
-async def upsert_member(db: AsyncSession, team: Team, user_id: uuid.UUID, team_role: TeamRole) -> None:
+async def upsert_member(
+    db: AsyncSession, team: Team, user_id: uuid.UUID, team_role: TeamRole, actor_id: uuid.UUID | None = None
+) -> None:
     member = await db.get(User, user_id)
     if member is None or member.org_id != team.org_id:
         raise HTTPException(
@@ -121,13 +123,17 @@ async def upsert_member(db: AsyncSession, team: Team, user_id: uuid.UUID, team_r
     if team_role == TeamRole.athlete:
         await db.flush()
         await availability_service.initialize_athlete(db, member)
+    await appointments_service.reconcile(db, user_id, actor_id or user_id)
     await db.commit()
 
 
-async def remove_member(db: AsyncSession, team_id: uuid.UUID, user_id: uuid.UUID) -> None:
+async def remove_member(
+    db: AsyncSession, team_id: uuid.UUID, user_id: uuid.UUID, actor_id: uuid.UUID | None = None
+) -> None:
     await db.execute(
         delete(TeamMembership).where(TeamMembership.team_id == team_id, TeamMembership.user_id == user_id)
     )
+    await appointments_service.reconcile(db, user_id, actor_id or user_id)
     await db.commit()
 
 
@@ -211,6 +217,7 @@ async def transfer_member(
             "reason": data.reason,
         },
     )
+    await appointments_service.reconcile(db, user_id, admin.id)
     await db.commit()
     await db.refresh(new_membership)
 

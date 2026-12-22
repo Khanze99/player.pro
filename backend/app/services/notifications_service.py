@@ -21,7 +21,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, delete, func, or_, select, tuple_, update
+from sqlalchemy import String, and_, delete, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +29,7 @@ from app.config import settings
 from app.core import authz
 from app.core import calculations as calc
 from app.core.birthdays import is_birthday_on
+from app.models.appointments import Appointment, AppointmentSlot
 from app.models.enums import (
     STAFF_ROLES,
     AttendanceStatus,
@@ -558,7 +559,7 @@ async def send_birthday_notifications(db: AsyncSession, now: datetime | None = N
             .join(members, members.c.team_id == TeamMembership.team_id)
             .where(
                 members.c.user_id.in_(list(due)),
-                authz.birthday_recipient_scope(
+                authz.active_team_staff_scope(
                     TeamMembership.user_id, members.c.user_id, TeamMembership.team_id
                 ),
             )
@@ -595,15 +596,63 @@ async def cleanup_old(db: AsyncSession, now: datetime | None = None) -> int:
 # ------------------------------------------------------------------ лента
 
 
-def _visible(user_id: uuid.UUID):
+async def notify_appointment(
+    db: AsyncSession, slot: AppointmentSlot, booking: Appointment, recipients: list[uuid.UUID], zone: ZoneInfo
+) -> None:
+    kind = (
+        NotificationType.appointment_cancelled
+        if booking.cancelled_at
+        else NotificationType.appointment_booked
+    )
+    payload = {
+        "org": str(slot.org_id),
+        "booking": str(booking.id),
+        "appointment_at": slot.starts_at.astimezone(zone).isoformat(),
+    }
+    await _insert(
+        db, [_Row(uid, kind, payload=payload, dedup_key=f"{kind.value}:{booking.id}") for uid in recipients]
+    )
+
+
+def _appointment_scope(user_id: uuid.UUID, appointments: bool):
+    other = Notification.type.not_in(
+        [NotificationType.appointment_booked, NotificationType.appointment_cancelled]
+    )
+    if not appointments:
+        return other
+    org = select(User.org_id).where(User.id == user_id).correlate(None).scalar_subquery()
+    active = (
+        select(Appointment.id)
+        .join(AppointmentSlot, AppointmentSlot.id == Appointment.slot_id)
+        .where(
+            Appointment.id.cast(String) == Notification.payload["booking"].astext,
+            Appointment.cancelled_at.is_(None),
+            AppointmentSlot.org_id == org,
+            AppointmentSlot.specialist_id == user_id,
+            authz.appointment_roles(Appointment.athlete_id).exists(),
+        )
+        .correlate(Notification)
+        .exists()
+    )
+    return or_(
+        other,
+        and_(
+            Notification.payload["org"].astext == org.cast(String),
+            or_(Notification.type == NotificationType.appointment_cancelled, active),
+        ),
+    )
+
+
+def _visible(user_id: uuid.UUID, appointments: bool = False):
     """Свои уведомления, и командные только пока пользователь в этой команде."""
     my_teams = select(TeamMembership.team_id).where(TeamMembership.user_id == user_id)
     return and_(
         Notification.user_id == user_id,
+        _appointment_scope(user_id, appointments),
         or_(Notification.team_id.is_(None), Notification.team_id.in_(my_teams)),
         or_(
             Notification.type != NotificationType.athlete_birthday,
-            authz.birthday_recipient_scope(user_id, Notification.athlete_id, Notification.team_id),
+            authz.active_team_staff_scope(user_id, Notification.athlete_id, Notification.team_id),
         ),
     )
 
@@ -670,17 +719,18 @@ def _to_out(n: Notification, athlete: User | None, event: Event | None) -> Notif
         reasons=payload.get("reasons", []),
         status=payload.get("status"),
         invitation=_invitation_out(n),
+        appointment_at=payload.get("appointment_at"),
     )
 
 
 async def list_page(
-    db: AsyncSession, user_id: uuid.UUID, cursor: str | None, limit: int
+    db: AsyncSession, user_id: uuid.UUID, cursor: str | None, limit: int, appointments: bool = False
 ) -> NotificationPageOut:
     stmt = (
         select(Notification, User, Event)
         .outerjoin(User, User.id == Notification.athlete_id)
         .outerjoin(Event, Event.id == Notification.event_id)
-        .where(_visible(user_id))
+        .where(_visible(user_id, appointments))
         .order_by(Notification.created_at.desc(), Notification.id.desc())
         .limit(limit + 1)
     )
@@ -695,21 +745,23 @@ async def list_page(
     return NotificationPageOut(items=items, next_cursor=next_cursor)
 
 
-async def unread_count(db: AsyncSession, user_id: uuid.UUID) -> int:
+async def unread_count(db: AsyncSession, user_id: uuid.UUID, appointments: bool = False) -> int:
     return (
         await db.scalar(
             select(func.count())
             .select_from(Notification)
-            .where(_visible(user_id), Notification.read_at.is_(None))
+            .where(_visible(user_id, appointments), Notification.read_at.is_(None))
         )
         or 0
     )
 
 
-async def mark_read(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID) -> None:
+async def mark_read(
+    db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID, appointments: bool = False
+) -> None:
     """Чужой или невидимый id: 404, а не 403, существование чужих записей не подтверждаем."""
     found = await db.scalar(
-        select(Notification.id).where(Notification.id == notification_id, _visible(user_id))
+        select(Notification.id).where(Notification.id == notification_id, _visible(user_id, appointments))
     )
     if found is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Уведомление не найдено")
@@ -721,10 +773,10 @@ async def mark_read(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.
     await db.commit()
 
 
-async def mark_all_read(db: AsyncSession, user_id: uuid.UUID) -> None:
+async def mark_all_read(db: AsyncSession, user_id: uuid.UUID, appointments: bool = False) -> None:
     await db.execute(
         update(Notification)
-        .where(_visible(user_id), Notification.read_at.is_(None))
+        .where(_visible(user_id, appointments), Notification.read_at.is_(None))
         .values(read_at=func.now())
         .execution_options(synchronize_session=False)
     )

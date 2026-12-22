@@ -239,6 +239,8 @@ class NotificationType(str, enum.Enum):
     rpe_reminder = "rpe_reminder"
     wellness_reminder = "wellness_reminder"
     availability_changed = "availability_changed"
+    appointment_booked = "appointment_booked"
+    appointment_cancelled = "appointment_cancelled"
     team_invitation = "team_invitation"
 
 

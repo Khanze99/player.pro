@@ -5,6 +5,7 @@
 // рендера страницы — если 401 всё же дошёл сюда, это не «токен протух», а
 // отозванный/невалидный refresh, и его чинит только повторный логин.
 
+import type { ScheduleMonth, ScheduleDay } from "@/types/appointments";
 import { API_URL } from "@/lib/env";
 import type { WellnessHistory } from "@/types/wellness-history";
 import type { AvailabilityNotes, AvailabilityPage, AvailabilityPayload, AvailabilitySaved, AvailabilityState } from "@/types/availability";
@@ -98,15 +99,21 @@ function historyQuery(period: number | { day: string }) {
 }
 
 export const api = {
+  scheduleMonth: (token: string, month?: string) =>
+    request<ScheduleMonth>(`/appointments/schedule/month${qs({ month })}`, token),
+  scheduleDay: (token: string, date: string) =>
+    request<ScheduleDay>(`/appointments/schedule/day${qs({ date })}`, token),
+  scheduleChange: (token: string, path: string, body: unknown) =>
+    post<unknown>(`/appointments/${path}`, token, body),
   notifications: (token: string, limit: number, cursor?: string | null) =>
     request<NotificationPage>(
-      `/notifications?limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+      `/notifications?appointments=true&limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       token,
     ),
-  notificationsUnread: (token: string) => request<{ count: number }>("/notifications/unread-count", token),
+  notificationsUnread: (token: string) => request<{ count: number }>("/notifications/unread-count?appointments=true", token),
   markNotificationRead: (id: string, token: string) =>
-    post<void>(`/notifications/${encodeURIComponent(id)}/read`, token, {}),
-  markAllNotificationsRead: (token: string) => post<void>("/notifications/read-all", token, {}),
+    post<void>(`/notifications/${encodeURIComponent(id)}/read?appointments=true`, token, {}),
+  markAllNotificationsRead: (token: string) => post<void>("/notifications/read-all?appointments=true", token, {}),
   me: (token: string) => request<Me>("/auth/me", token),
 
   teams: (token: string) => request<Team[]>("/teams", token),

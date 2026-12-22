@@ -61,7 +61,7 @@ async def upsert_member(team_id: uuid.UUID, data: MemberIn, user: CurrentUser, d
     team = await authz.get_team(db, team_id)
     if not authz.is_org_admin(user, team.org_id):
         await authz.require_team_role(db, user, team_id, {authz.TeamRole.head_coach})
-    await teams_service.upsert_member(db, team, data.user_id, data.team_role)
+    await teams_service.upsert_member(db, team, data.user_id, data.team_role, user.id)
 
 
 @router.delete("/{team_id}/members/{user_id}", status_code=204)
@@ -69,7 +69,7 @@ async def remove_member(team_id: uuid.UUID, user_id: uuid.UUID, user: CurrentUse
     team = await authz.get_team(db, team_id)
     if not authz.is_org_admin(user, team.org_id):
         await authz.require_team_role(db, user, team_id, {authz.TeamRole.head_coach})
-    await teams_service.remove_member(db, team_id, user_id)
+    await teams_service.remove_member(db, team_id, user_id, user.id)
 
 
 @router.post("/{from_team_id}/members/{user_id}/transfer", response_model=MemberOut)

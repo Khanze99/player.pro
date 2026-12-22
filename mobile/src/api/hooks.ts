@@ -549,7 +549,7 @@ export const useUnreadCount = (enabled = true) =>
   useQuery({
     queryKey: ['notifications', 'unread'],
     enabled,
-    queryFn: () => api<{ count: number }>('/notifications/unread-count'),
+    queryFn: () => api<{ count: number }>('/notifications/unread-count?appointments=true'),
     refetchInterval: 60_000,
     staleTime: 15_000,
   });
@@ -561,7 +561,7 @@ export const useNotifications = () =>
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       api<NotificationPage>(
-        `/notifications?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+        `/notifications?appointments=true&limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
       ),
     getNextPageParam: (last) => last.next_cursor,
   });
@@ -569,7 +569,7 @@ export const useNotifications = () =>
 export function useMarkNotificationRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (n: AppNotification) => post<void>(`/notifications/${n.id}/read`, {}),
+    mutationFn: (n: AppNotification) => post<void>(`/notifications/${n.id}/read?appointments=true`, {}),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }
@@ -577,7 +577,7 @@ export function useMarkNotificationRead() {
 export function useMarkAllNotificationsRead() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => post<void>('/notifications/read-all', {}),
+    mutationFn: () => post<void>('/notifications/read-all?appointments=true', {}),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }

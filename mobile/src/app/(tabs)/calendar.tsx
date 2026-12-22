@@ -7,6 +7,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useCycleLogs, useFeatures, useMe, useMyEvents, useMyProfile, useMyTeams } from '@/api/hooks';
+import { useAppointmentAccess, useVisits, type Visit } from '@/api/appointments';
+import { clubDay, visitDate, visitTime } from '@/api/appointmentDates';
 import type { CalendarEvent } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { TeamBadge } from '@/components/TeamBadge';
@@ -55,6 +57,11 @@ export default function Calendar() {
   // трекинг всегда доступен игроку-женщине, отдельного «включить» нет
   // (решение 2026-10-17).
   const features = useFeatures();
+  const access = useAppointmentAccess();
+  const visits = useVisits(fromISO, toISO);
+  const schedule = access.athlete && !visits.isError ? visits.data : undefined;
+  const zone = schedule?.timezone ?? 'UTC';
+  const nearest = schedule?.next_visit;
   const profile = useMyProfile();
   const cycleEnabled = features.data?.cycle === true && profile.data?.sex === 'female';
   const cycleLogs = useCycleLogs(90, cycleEnabled);
@@ -72,10 +79,23 @@ export default function Calendar() {
       (grouped[day] ??= []).push(event);
       (dayMarks[day] ??= []).push(eventTypeColor(event.type, th));
     }
+    for (const visit of schedule?.items ?? []) {
+      const day = toLocalISO(new Date(visit.starts_at));
+      (dayMarks[day] ??= []).push(eventTypeColor('appointment', th));
+    }
     return { marks: dayMarks, byDay: grouped };
-  }, [events.data, th]);
+  }, [events.data, schedule, th]);
 
-  const dayEvents = byDay[selected] ?? [];
+  const dayEvents = [
+    ...(byDay[selected] ?? []),
+    ...(schedule?.items ?? []).filter((item) => toLocalISO(new Date(item.starts_at)) === selected),
+  ].sort((a, b) => Date.parse('booking_id' in a ? a.starts_at : a.planned_start)
+    - Date.parse('booking_id' in b ? b.starts_at : b.planned_start));
+
+  const openVisit = (item: Visit) => router.push({
+    pathname: '/appointments',
+    params: { date: clubDay(item.starts_at, zone), booking: item.booking_id },
+  });
 
   const changeMonth = (delta: 1 | -1) => {
     setMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
@@ -120,11 +140,45 @@ export default function Calendar() {
           onChangeMonth={changeMonth}
         />
 
+        {access.athlete && (visits.isError || nearest) && (
+          <View style={[styles.list, { marginTop: spacing.m }]}>
+            {visits.isError && (
+              <Pressable style={styles.row} onPress={() => void visits.refetch()}>
+                <Text style={styles.rowMeta}>{t('appointments.error')} · {t('common.retry')}</Text>
+              </Pressable>
+            )}
+            {nearest && (
+              <Pressable accessibilityRole="button" style={styles.row} onPress={() => openVisit(nearest)}>
+                <View style={[styles.typeBar, styles.appointmentBar]} />
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowMeta}>{t('appointments.next')} · {zone}</Text>
+                  <Text style={styles.rowTitle}>{nearest.specialist.name || t('appointments.staff')}</Text>
+                </View>
+                <View style={styles.rowSide}>
+                  <Text style={styles.rowTime}>{visitTime(nearest.starts_at, zone, i18n.language)}</Text>
+                  <Text style={styles.rowMeta}>{visitDate(nearest.starts_at, zone, i18n.language)}</Text>
+                </View>
+              </Pressable>
+            )}
+          </View>
+        )}
         <Text style={styles.dayLabel}>{selectedLabel}</Text>
 
         {dayEvents.length > 0 ? (
           <View style={styles.list}>
-            {dayEvents.map((event, i) => (
+            {dayEvents.map((event, i) => 'booking_id' in event ? (
+              <Pressable key={event.booking_id} accessibilityRole="button" onPress={() => openVisit(event)} style={styles.row}>
+                <View style={[styles.typeBar, styles.appointmentBar]} />
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowTitle}>{event.specialist.name || t('appointments.staff')}</Text>
+                  <Text style={styles.rowMeta}>{event.location}</Text>
+                </View>
+                <View style={styles.rowSide}>
+                  <Text style={styles.rowTime}>{timeLabel(event.starts_at, i18n.language)}</Text>
+                  <Text style={styles.rowMeta}>{timeLabel(event.ends_at, i18n.language)}</Text>
+                </View>
+              </Pressable>
+            ) : (
               <Pressable
                 key={event.id}
                 accessibilityRole="button"
@@ -204,6 +258,7 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     borderBottomColor: th.border,
   },
   typeBar: { width: 4, height: 36, borderRadius: 2 },
+  appointmentBar: { backgroundColor: eventTypeColor('appointment', th) },
   rowMain: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: th.font.semibold, fontSize: 15, color: th.text },
   rowMeta: { fontFamily: th.font.regular, fontSize: 12, color: th.textMuted },

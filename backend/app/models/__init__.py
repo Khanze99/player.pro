@@ -1,3 +1,4 @@
+from app.models.appointments import Appointment, AppointmentRequest, AppointmentSlot, AppointmentSlotTeam
 from app.models.audit import AuditLog
 from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord
 from app.models.branding import OrganizationBranding
@@ -55,6 +56,10 @@ from app.models.wellness import WellnessEntry
 from app.models.workout import Workout, WorkoutItem, WorkoutSession, WorkoutSessionSet
 
 __all__ = [
+    "Appointment",
+    "AppointmentRequest",
+    "AppointmentSlot",
+    "AppointmentSlotTeam",
     "AuditLog",
     "SystemAdmin",
     "SystemAdminSession",

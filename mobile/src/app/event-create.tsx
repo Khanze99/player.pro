@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useAppointmentAccess } from '@/api/appointments';
 import { api, ApiError } from '@/api/client';
 import { toLocalISO } from '@/api/dates';
 import { exerciseName, formatTarget } from '@/api/exercises';
@@ -25,6 +26,7 @@ import {
 } from '@/api/hooks';
 import type { EventType, Workout } from '@/api/types';
 import { draftToPayload, eventPlanStore, invalidFields, MAX_ITEMS, workoutDraftStore } from '@/api/workoutDraft';
+import { AppointmentFlow } from '@/components/AppointmentFlow';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { CloseIcon, PlusIcon } from '@/components/Icons';
@@ -38,6 +40,9 @@ import { spacing, type Theme, useStyles, useTheme } from '@/theme';
 
 const TEAM_TYPES: readonly EventType[] = ['training', 'match', 'other'];
 const PERSONAL_TYPES: readonly EventType[] = ['individual', 'other'];
+// «Запись» выбирается рядом с типами событий, но сохраняется только через API приёмов.
+type CreationType = EventType | 'appointment';
+const ATHLETE_TYPES: readonly CreationType[] = ['individual', 'appointment', 'other'];
 
 const DEFAULT_START_HOUR = 18;
 const DEFAULT_DURATION_MIN = 90;
@@ -82,7 +87,10 @@ export default function EventCreate() {
   const updateEvent = useUpdateEvent(params.id ?? '');
 
   const isStaff = me.data != null && me.data.global_role !== 'player';
-  const types = isStaff ? TEAM_TYPES : PERSONAL_TYPES;
+  const access = useAppointmentAccess();
+  const canBook = access.athlete && !isStaff && !isEdit && !params.workoutId;
+  const [booking, setBooking] = useState(false);
+  const types = isStaff ? TEAM_TYPES : canBook ? ATHLETE_TYPES : PERSONAL_TYPES;
   const isPersonal = isEdit ? !params.teamId : !isStaff;
   const features = useFeatures();
   const workoutsEnabled = features.data?.workouts === true;
@@ -273,34 +281,47 @@ export default function EventCreate() {
 
   const planInvalid = plan.items.some((item) => invalidFields(item).length > 0);
 
+  const header = (
+    <>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.date}>{dateLabel}</Text>
+          <ScreenTitle>{t(isEdit ? 'eventCreate.editTitle' : 'eventCreate.title')}</ScreenTitle>
+        </View>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.cancel')}
+          style={styles.close}
+        >
+          <CloseIcon color={th.textMuted} />
+        </Pressable>
+      </View>
+
+      <View style={styles.section}>
+        <MicroLabel>{t('eventCreate.typeLabel')}</MicroLabel>
+        <OptionChips<CreationType>
+          singleRow={canBook}
+          options={types}
+          value={booking && canBook ? 'appointment' : type}
+          onSelect={(v) => {
+            if (!v || saving) return;
+            setBooking(v === 'appointment');
+            if (v !== 'appointment') setType(v);
+          }}
+          labelFor={(v) => v === 'appointment' ? t('appointments.title') : t(`calendar.types.${v}`)}
+        />
+      </View>
+    </>
+  );
+
+  if (booking && canBook) return <AppointmentFlow sourceDay={day} pickerHeader={header} />;
+
   return (
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.date}>{dateLabel}</Text>
-            <ScreenTitle>{t(isEdit ? 'eventCreate.editTitle' : 'eventCreate.title')}</ScreenTitle>
-          </View>
-          <Pressable
-            onPress={() => router.back()}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.cancel')}
-            style={styles.close}
-          >
-            <CloseIcon color={th.textMuted} />
-          </Pressable>
-        </View>
-
-        <View style={styles.section}>
-          <MicroLabel>{t('eventCreate.typeLabel')}</MicroLabel>
-          <OptionChips
-            options={types}
-            value={type}
-            onSelect={(v) => v && setType(v)}
-            labelFor={(v) => t(`calendar.types.${v}`)}
-          />
-        </View>
+        {header}
 
         {/* Команду события не меняют (EventUpdateIn её не принимает) — переключатель только при создании */}
         {!isEdit && isStaff && (teams.data?.length ?? 0) > 1 && (

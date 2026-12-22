@@ -1,12 +1,5 @@
 "use client";
 
-// Левый сайдбар админки (docs/plan-player-season-stats.md, «Веб-клиент») —
-// первый сайдбар в кабинете, раньше был только Navbar. Пока два реальных
-// пункта: «Команды» (уже существующий раздел) и «Статистика игроков»
-// (паспорт игрока, новое) — остальное из референса (травмы/календарь/
-// настройки) здесь не заводим, пока на вебе нет самих страниц: пункт без
-// рабочей ссылки хуже отсутствующего пункта.
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -45,14 +38,25 @@ const ITEMS: Item[] = [
       </svg>
     ),
   },
+  {
+    href: "/appointments",
+    label: "Мои приёмы",
+    match: (p) => p.startsWith("/appointments"),
+    icon: (
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4" />
+      </svg>
+    ),
+  },
 ];
 
-export function Sidebar() {
+export function Sidebar({ appointments }: { appointments: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className="w-16 flex-none border-r border-[var(--border)] bg-[var(--surface)] py-3 flex flex-col items-center gap-1.5">
-      {ITEMS.map((item) => {
+      {ITEMS.filter((item) => appointments || item.href !== "/appointments").map((item) => {
         const active = item.match(pathname);
         return (
           <Link

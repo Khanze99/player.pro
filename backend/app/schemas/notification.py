@@ -38,6 +38,7 @@ class NotificationOut(BaseModel):
     reasons: list[str] = []
     # availability_changed: новый статус доступности.
     status: str | None = None
+    appointment_at: datetime | None = None
     invitation: NotificationInvitationOut | None = None
 
 

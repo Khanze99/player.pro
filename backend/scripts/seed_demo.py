@@ -25,6 +25,7 @@ from sqlalchemy import delete, select  # noqa: E402
 
 from app.config import settings as app_settings  # noqa: E402
 from app.database import AsyncSessionLocal  # noqa: E402
+from app.models.appointments import Appointment, AppointmentRequest, AppointmentSlot  # noqa: E402
 from app.models.audit import AuditLog  # noqa: E402
 from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord  # noqa: E402
 from app.models.consent import DataConsent  # noqa: E402
@@ -503,6 +504,9 @@ async def seed_cycle_demo(db, women: dict[str, User], today: date) -> None:
 # каждый FK на `users` — иначе --reset падает на ForeignKeyViolation. Добавил новую
 # таблицу с user_id — допиши сюда, иначе сид перестанет пересоздаваться.
 DEMO_OWNED: tuple[tuple[type, str], ...] = (
+    (AppointmentRequest, "actor_id"),
+    (Appointment, "athlete_id"),
+    (AppointmentSlot, "specialist_id"),
     (DailyMetric, "athlete_id"),
     (Streak, "athlete_id"),
     (RpeEntry, "athlete_id"),

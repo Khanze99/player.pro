@@ -38,6 +38,8 @@ function targetOf(n: AppNotification): Href | null {
     case 'athlete_risk':
     case 'athlete_birthday':
       return n.athlete ? { pathname: '/athlete/[id]', params: { id: n.athlete.id, name: n.athlete.name } } : null;
+    case 'appointment_cancelled':
+    case 'appointment_booked':
     case 'event_created':
     case 'event_updated':
     case 'event_cancelled':
@@ -93,6 +95,12 @@ export default function Notifications() {
     const eventName = n.event ? n.event.title || t(`calendar.types.${n.event.type}`) : '';
     const when = n.event ? fmtEvent(n.event.planned_start) : '';
     switch (n.type) {
+      case 'appointment_booked':
+      case 'appointment_cancelled':
+        return {
+          title: t(n.type === 'appointment_booked' ? 'appointments.new' : 'appointments.cancelled'),
+          body: n.appointment_at ? fmtEvent(n.appointment_at) : undefined,
+        };
       case 'athlete_birthday':
         return { title: t('notifications.type.athlete_birthday'), body: t('birthday.person', { name }) };
       case 'athlete_risk':

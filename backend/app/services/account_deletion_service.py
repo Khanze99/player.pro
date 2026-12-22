@@ -32,6 +32,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.appointments import Appointment, AppointmentRequest, AppointmentSlot
 from app.models.audit import AuditLog
 from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord
 from app.models.consent import DataConsent
@@ -55,7 +56,7 @@ from app.models.user import AthleteProfile, RefreshToken, User
 from app.models.weight_goal import WeightGoal
 from app.models.wellness import WellnessEntry
 from app.models.workout import Workout, WorkoutSession
-from app.services import audit_service, avatar_service
+from app.services import appointments_service, audit_service, avatar_service
 from app.services.auth_service import normalize_identifier
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,9 @@ LAST_ORG_ADMIN_DETAIL = (
 # (pain_points, recovery_method_logs) удаляются отдельно до этого списка; значения
 # сезонной статистики уходят по ondelete=CASCADE; FoodLogEntry раньше FoodItem.
 OWNED = [
+    (AppointmentRequest, AppointmentRequest.actor_id),
+    (Appointment, Appointment.athlete_id),
+    (AppointmentSlot, AppointmentSlot.specialist_id),
     (Attendance, Attendance.user_id),
     # Назначение упражнений командного события игроку: без игрока смысла не имеет
     (EventWorkoutAthlete, EventWorkoutAthlete.athlete_id),
@@ -109,6 +113,7 @@ OWNED = [
 # FK на users.id, которые остаются за надгробием, с причиной. Вместе с OWNED это
 # полный список: tests/test_account_deletion.py сверяет его с метаданными.
 KEPT_REFERENCES = {
+    "appointments.cancelled_by": "обнуляется перед удалением данных",
     "events.created_by": "командные события: к ним привязаны RPE и посещаемость других (личные удаляются)",
     "workouts.owner_id": "списки упражнений командных событий выполняют игроки (шаблоны и личные удаляются)",
     "injury_records.created_by": "травмы, которые он как врач вёл другим игрокам",
@@ -196,6 +201,8 @@ async def delete_account(db: AsyncSession, user: User) -> None:
     entry_ids = select(WellnessEntry.id).where(WellnessEntry.athlete_id == user_id)
     await db.execute(delete(PainPoint).where(PainPoint.entry_id.in_(entry_ids)))
     await db.execute(delete(RecoveryMethodLog).where(RecoveryMethodLog.entry_id.in_(entry_ids)))
+    await appointments_service.reconcile(db, user_id, user_id, deleting=True)
+    await db.execute(update(Appointment).where(Appointment.cancelled_by == user_id).values(cancelled_by=None))
     for model, column in OWNED:
         await db.execute(delete(model).where(column == user_id))
     # Личные события (без команды): RPE самого игрока уже удалены выше, посещаемость

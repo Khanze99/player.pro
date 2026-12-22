@@ -618,6 +618,8 @@ export interface FoodItemPayload {
 
 // Колокольчик (docs/plan-notifications.md). Текст собирается на клиенте по type.
 export type NotificationType =
+  | 'appointment_booked'
+  | 'appointment_cancelled'
   | 'athlete_injury'
   | 'athlete_illness'
   | 'athlete_pain'
@@ -634,6 +636,7 @@ export type NotificationType =
 export interface AppNotification {
   id: string;
   type: NotificationType;
+  appointment_at?: string | null;
   created_at: string;
   read_at: string | null;
   team_id: string | null;

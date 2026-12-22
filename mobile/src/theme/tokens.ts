@@ -146,11 +146,13 @@ export function bmiZoneColor(zone: string | null | undefined): string {
   }
 }
 
-/** Тип события — брендовый цвет, поэтому зависит от темы. */
+/** Тренировки используют цвет клуба, остальные отметки календаря одинаковы для всех клубов. */
 export function eventTypeColor(type: string, t: Theme): string {
   switch (type) {
     case 'training':
       return t.brand;
+    case 'appointment':
+      return '#A78BFA';
     case 'match':
       return status.caution;
     case 'individual':

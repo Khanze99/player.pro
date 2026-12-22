@@ -9,12 +9,14 @@ interface Props<T extends string> {
   value: T | null;
   onSelect: (value: T | null) => void;
   labelFor: (value: T) => string;
+  /** Для короткого списка размещаем все варианты в одной строке, текст можно переносить. */
+  singleRow?: boolean;
 }
 
-export function OptionChips<T extends string>({ options, value, onSelect, labelFor }: Props<T>) {
+export function OptionChips<T extends string>({ options, value, onSelect, labelFor, singleRow }: Props<T>) {
   const styles = useStyles(makeStyles);
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, singleRow && styles.singleRow]}>
       {options.map((opt) => {
         const active = value === opt;
         return (
@@ -23,9 +25,9 @@ export function OptionChips<T extends string>({ options, value, onSelect, labelF
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(active ? null : opt)}
-            style={[styles.chip, active && styles.chipActive]}
+            style={[styles.chip, singleRow && styles.flexChip, active && styles.chipActive]}
           >
-            <Text style={[styles.text, active && styles.textActive]}>{labelFor(opt)}</Text>
+            <Text style={[styles.text, singleRow && styles.centered, active && styles.textActive]}>{labelFor(opt)}</Text>
           </Pressable>
         );
       })}
@@ -35,6 +37,9 @@ export function OptionChips<T extends string>({ options, value, onSelect, labelF
 
 const makeStyles = (th: Theme) => StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  singleRow: { flexWrap: 'nowrap', gap: spacing.xs },
+  flexChip: { flexGrow: 1, flexShrink: 1, minWidth: '22%', minHeight: 48, paddingHorizontal: spacing.xs },
+  centered: { textAlign: 'center', fontSize: 13 },
   chip: {
     paddingHorizontal: spacing.m,
     paddingVertical: spacing.s,

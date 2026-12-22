@@ -24,6 +24,7 @@ from app.schemas.organization import (
     InvitationLabelOut,
 )
 from app.services import (
+    appointments_service,
     audit_service,
     availability_service,
     notifications_service,
@@ -366,6 +367,7 @@ async def _apply_invitation(db: AsyncSession, user: User, invitation: Invitation
             db.add(TeamMembership(user_id=user.id, team_id=team_id, team_role=invitation.team_role))
         else:
             existing.team_role = invitation.team_role
+    await appointments_service.reconcile(db, user.id, user.id)
     if invitation.team_ids and invitation.team_role == TeamRole.athlete:
         await db.flush()
         await availability_service.initialize_athlete(db, user)

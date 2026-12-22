@@ -4,6 +4,7 @@ from app.api.deps import require_consented
 from app.api.v1 import (
     account,
     analytics,
+    appointments,
     auth,
     availability,
     branding,
@@ -47,6 +48,7 @@ router.include_router(leads.router)
 # остальные приватные ресурсы.
 _consented = Depends(require_consented)
 
+router.include_router(appointments.router, dependencies=[_consented])
 router.include_router(features.router, dependencies=[_consented])
 router.include_router(branding.router, dependencies=[_consented])
 router.include_router(users.router, dependencies=[_consented])
