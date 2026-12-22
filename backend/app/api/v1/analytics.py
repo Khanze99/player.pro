@@ -80,7 +80,7 @@ async def wellness_history(
     date_to: date | None = None,
 ) -> WellnessHistoryOut:
     """Пять шкал по дням, среднее без выбранного игрока и контекст командных игр."""
-    team = await authz.require_team_athlete_reader(db, user, team_id, athlete_id)
+    team, _ = await authz.require_team_athlete_reader(db, user, team_id, athlete_id)
     try:
         result = await wellness_history_service.get_history(db, team, athlete_id, date_from, date_to, user)
     except wellness_history_service.InvalidWellnessPeriodError as exc:

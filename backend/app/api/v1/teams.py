@@ -97,5 +97,5 @@ async def list_locations(team_id: uuid.UUID, user: CurrentUser, db: DbSession):
 async def athlete_diary(
     team_id: uuid.UUID, athlete_id: uuid.UUID, end: date, user: CurrentUser, db: DbSession
 ):
-    member = await authz.require_diary_coach(db, user, team_id, athlete_id)
+    _, member = await authz.require_team_athlete_reader(db, user, team_id, athlete_id)
     return await diary_service.week(db, member, end)

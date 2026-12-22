@@ -18,20 +18,17 @@ const staff = { global_role: 'staff' as const, org_id: 'club', teams };
 const admin = { ...staff, global_role: 'admin' as const };
 const team = (id: string) => ({ id, org_id: 'club' });
 
-test('у тренера полный дневник только в тех командах, где он тренер', () => {
-  for (const id of ['a', 'c', 'e']) {
+test('при переключении между всеми шестью ролями штаба сохраняются три раздела аналитики', () => {
+  for (const id of ['a', 'b', 'c', 'e', 'f', 'g']) {
     expect(diarySections(staff, team(id), flags)).toEqual(['wellness', 'workouts', 'meals']);
-  }
-  for (const id of ['b', 'f', 'g']) {
-    expect(diarySections(staff, team(id), flags)).toEqual(['wellness']);
   }
   for (const id of ['d', 'other']) expect(diarySections(staff, team(id), flags)).toEqual([]);
 });
 
-test('администратор видит состояние во всех своих командах, в том числе без назначения', () => {
-  expect(diarySections(admin, team('empty'), flags)).toEqual(['wellness']);
-  expect(diarySections(admin, team('b'), flags)).toEqual(['wellness']);
-  expect(diarySections(admin, team('a'), flags)).toEqual(['wellness', 'workouts', 'meals']);
+test('администратор видит все разделы в своей организации даже без назначения в команду', () => {
+  for (const id of ['empty', 'b', 'a']) {
+    expect(diarySections(admin, team(id), flags)).toEqual(['wellness', 'workouts', 'meals']);
+  }
   expect(diarySections(admin, team('empty'))).toEqual(['wellness']);
 });
 

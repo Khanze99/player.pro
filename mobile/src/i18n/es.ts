@@ -599,8 +599,8 @@ const es: typeof ru = {
     next: 'Semana siguiente',
     dayTotal: 'Total diario',
     kcal: '{{n}} kcal',
-    mealNotice: 'Los entrenadores de tu equipo ven los alimentos, las porciones, las calorías y los macronutrientes. Solo tú ves tus objetivos de alimentación.',
-    workoutNotice: 'Los entrenadores de tu equipo ven tus entrenamientos individuales y las series completadas.',
+    mealNotice: 'El personal de tu equipo y los administradores de tu organización ven los alimentos, las porciones, las calorías y los macronutrientes. Solo tú ves tus objetivos de alimentación.',
+    workoutNotice: 'El personal de tu equipo y los administradores de tu organización ven tus entrenamientos individuales y las series completadas.',
   },
   nutrition: {
     title: 'Nutrición',

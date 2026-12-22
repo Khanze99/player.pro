@@ -51,7 +51,7 @@ async def test_staff_access_and_audit(client, db, role, direction):
     response = await client.post(exams, json=payload, headers=headers)
     assert response.status_code == (201 if medical else 403)
     diary = f"/api/v1/teams/{team.id}/athletes/{athlete_id}/diary?end={date.today()}"
-    assert (await client.get(diary, headers=headers)).status_code == (403 if medical else 200)
+    assert (await client.get(diary, headers=headers)).status_code == 200
     assert not await authz.can_view_team_cycle(db, viewer, team, athlete_id)
     await consent_service.grant(db, athlete_id, ConsentScope.cycle, ConsentAudience.medic)
     assert await authz.can_view_team_cycle(db, viewer, team, athlete_id) is medical

@@ -595,8 +595,8 @@ const en: typeof ru = {
     next: 'Next week',
     dayTotal: 'Daily total',
     kcal: '{{n}} kcal',
-    mealNotice: 'Your team coaches can see foods, portion sizes, calories and macros. Only you can see your nutrition goals.',
-    workoutNotice: 'Your team coaches can see completed individual workouts and sets.',
+    mealNotice: 'Your team staff and organization admins can see foods, portion sizes, calories and macros. Only you can see your nutrition goals.',
+    workoutNotice: 'Your team staff and organization admins can see your completed individual workouts and sets.',
   },
   nutrition: {
     title: 'Nutrition',

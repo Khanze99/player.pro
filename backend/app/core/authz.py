@@ -258,29 +258,12 @@ async def ensure_can_view_athlete(db: AsyncSession, viewer: User, athlete_id: uu
 
 async def require_team_athlete_reader(
     db: AsyncSession, viewer: User, team_id: uuid.UUID, athlete_id: uuid.UUID
-) -> Team:
-    """Командный отчёт: штаб/admin своего tenant и цель-athlete именно этой команды."""
+) -> tuple[Team, TeamMembership]:
+    """Штаб команды и администратор организации читают отчёт активного игрока этой команды."""
     team = await get_team(db, team_id)
     if viewer.org_id != team.org_id:
         raise HTTPException(status_code=404, detail="Команда не найдена")
     await require_team_staff(db, viewer, team_id)
-    await _active_team_athlete(db, team, athlete_id)
-    return team
-
-
-async def require_diary_coach(
-    db: AsyncSession, viewer: User, team_id: uuid.UUID, athlete_id: uuid.UUID
-) -> TeamMembership:
-    """Только тренер выбранной команды. Глобальная роль не заменяет командную."""
-    team = await get_team(db, team_id)
-    if viewer.org_id != team.org_id:
-        raise HTTPException(status_code=404, detail="Команда не найдена")
-    if await get_team_role(db, viewer.id, team_id) not in COACH_ROLES:
-        raise _forbidden()
-    return await _active_team_athlete(db, team, athlete_id)
-
-
-async def _active_team_athlete(db: AsyncSession, team: Team, athlete_id: uuid.UUID) -> TeamMembership:
     athlete = await db.scalar(
         select(TeamMembership)
         .join(User, TeamMembership.user_id == User.id)
@@ -294,7 +277,7 @@ async def _active_team_athlete(db: AsyncSession, team: Team, athlete_id: uuid.UU
     )
     if athlete is None:
         raise HTTPException(status_code=404, detail="Игрок не найден в команде")
-    return athlete
+    return team, athlete
 
 
 async def can_view_team_cycle(db: AsyncSession, viewer: User, team: Team, athlete_id: uuid.UUID) -> bool:

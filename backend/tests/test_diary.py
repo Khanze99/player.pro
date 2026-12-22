@@ -11,7 +11,7 @@ from tests.test_workouts import _create_workout, exercises  # noqa: F401
 API = "/api/v1"
 
 
-async def test_coach_diary(client, db, exercises, monkeypatch):  # noqa: F811
+async def test_staff_diary(client, db, exercises, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "feature_nutrition_enabled", True)
     monkeypatch.setattr(settings, "feature_workouts_enabled", True)
     org = await build_org(client)
@@ -20,10 +20,11 @@ async def test_coach_diary(client, db, exercises, monkeypatch):  # noqa: F811
     coach = org["coach"]["headers"]
     day = today_local()
     url = f"{API}/teams/{org['team_id']}/athletes/{athlete['user_id']}/diary?end="
-    for role in ("medic", "athlete2", "outsider"):
+    for role in ("athlete1", "athlete2", "outsider"):
         assert (await client.get(url + str(day), headers=org[role]["headers"])).status_code in (403, 404)
     other = await build_org(client, suffix="other")
-    assert (await client.get(url + str(day), headers=other["coach"]["headers"])).status_code == 404
+    for role in ("coach", "medic", "admin"):
+        assert (await client.get(url + str(day), headers=other[role]["headers"])).status_code == 404
     for target, date in [(athlete, day), (org["athlete2"], day), (athlete, day - timedelta(days=1))]:
         db.add(
             FoodLogEntry(
@@ -51,8 +52,8 @@ async def test_coach_diary(client, db, exercises, monkeypatch):  # noqa: F811
     assert (await client.put(path + "/sets", json={"sets": sets}, headers=player)).status_code == 200
     assert (await client.post(path + "/finish", headers=player)).status_code == 200
     report = (await client.get(url + str(day), headers=coach)).json()
-    # Создатель команды — её главный тренер.
-    assert (await client.get(url + str(day), headers=org["admin"]["headers"])).json() == report
+    for role in ("medic", "admin"):
+        assert (await client.get(url + str(day), headers=org[role]["headers"])).json() == report
     assert report["meals"] == [
         {
             "day": str(day),
@@ -118,13 +119,19 @@ async def test_diary_individual_rpe_and_membership(client, db, monkeypatch):
                 )
             )
     await db.commit()
-    (training,) = (await client.get(url, headers=coach)).json()["workouts"]
+    report = (await client.get(url, headers=coach)).json()
+    (training,) = report["workouts"]
     assert training["name"] == "Бег" and training["minutes"] == 30 and training["exertion"] == 4
     assert training["sets"] == []
     admin_member = await db.get(TeamMembership, (UUID(org["admin"]["user_id"]), team_id))
     await db.delete(admin_member)
     await db.commit()
-    assert (await client.get(url, headers=org["admin"]["headers"])).status_code == 403
+    admin = org["admin"]["headers"]
+    assert (await client.get(url, headers=admin)).json() == report
+    await db.delete(await db.get(TeamMembership, (UUID(org["medic"]["user_id"]), team_id)))
+    await db.commit()
+    assert (await client.get(url, headers=org["medic"]["headers"])).status_code == 403
     await db.delete(await db.get(TeamMembership, (athlete_id, team_id)))
     await db.commit()
     assert (await client.get(url, headers=coach)).status_code == 404
+    assert (await client.get(url, headers=admin)).status_code == 404
