@@ -42,6 +42,15 @@ class Timeline:
         row = next((r for r in reversed(self.legacy) if r.date <= day), None)
         return AvailabilityStatus(row.status) if row else None
 
+    def active_restrictions(self, day: date) -> list[AvailabilityChange]:
+        if not self.baseline or day < self.baseline.start_date:
+            return []
+        return [
+            row
+            for row in self.directions(day).values()
+            if row is not None and row.status != AvailabilityStatus.full
+        ]
+
     def summary(self, today: date) -> AvailabilitySummaryOut:
         counts = dict.fromkeys(AvailabilityStatus, 0)
         for offset in range(90):

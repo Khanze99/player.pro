@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core import authz
 from app.core import calculations as calc
 from app.core.birthdays import is_birthday_on
 from app.models.consent import DataConsent
@@ -23,6 +24,7 @@ from app.models.enums import (
     ConsentAudience,
     ConsentScope,
     InjuryStatus,
+    PolicyConsentKind,
     TeamRole,
     UserStatus,
 )
@@ -31,6 +33,7 @@ from app.models.injury import InjuryRecord
 from app.models.metric import DailyMetric
 from app.models.organization import Organization
 from app.models.pain_point import PainPoint
+from app.models.policy_consent import PolicyConsent
 from app.models.rpe import RpeEntry
 from app.models.team import Team, TeamMembership
 from app.models.user import AthleteProfile, User, display_name
@@ -40,6 +43,7 @@ from app.schemas.dashboard import (
     InjuryHotspotOut,
     MetricGaugeOut,
     SquadPlayerOut,
+    SquadRestrictionOut,
     SquadStatusOut,
     TeamAlertOut,
     TeamInjuriesOut,
@@ -151,7 +155,26 @@ async def _window_metrics(
     }
 
 
-async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> SquadStatusOut:
+async def _restriction_access(
+    db: AsyncSession, team_id: uuid.UUID, viewer: User, athlete_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Проверяем роль в этой команде и активное согласие одним запросом на состав."""
+    if not athlete_ids:
+        return set()
+    allowed = await db.scalars(
+        select(PolicyConsent.user_id).where(
+            PolicyConsent.user_id.in_(athlete_ids),
+            PolicyConsent.kind == PolicyConsentKind.health_data,
+            PolicyConsent.revoked_at.is_(None),
+            authz.active_team_staff_scope(viewer.id, PolicyConsent.user_id, team_id),
+        )
+    )
+    return set(allowed)
+
+
+async def squad_status(
+    db: AsyncSession, team_id: uuid.UUID, day: date, *, viewer: User | None = None
+) -> SquadStatusOut:
     today = await local_today(db, team_id)
     athletes = await _team_athletes(db, team_id)
     athlete_ids = [athlete_id for athlete_id, _, _ in athletes]
@@ -184,6 +207,10 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     availability = {
         key: value for key, timeline in timelines.items() if (value := timeline.status(day)) is not None
     }
+    allowed: set[uuid.UUID] = set()
+    if viewer is not None:
+        restricted = [key for key, status in availability.items() if status != AvailabilityStatus.full]
+        allowed = await _restriction_access(db, team_id, viewer, restricted)
     injured = await _active_injuries(db, athlete_ids, day, today)
     pain_marked = await _pain_marked_today(db, athlete_ids, day)
     on_period = await _on_period_today(db, athlete_ids, day)
@@ -195,6 +222,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
 
     players = []
     for athlete_id, name, path in athletes:
+        active = timelines[athlete_id].active_restrictions(day) if athlete_id in allowed else []
         metric = metrics.get(athlete_id)
         load_7d, performance_7d = window.get(athlete_id, (0.0, None))
         players.append(
@@ -212,6 +240,11 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
                 load_7d=load_7d,
                 performance_7d=performance_7d,
                 availability=availability.get(athlete_id),
+                icd10_code=next((r.icd10_code for r in active if r.direction == "medical"), None),
+                restrictions=[
+                    SquadRestrictionOut(direction=r.direction, status=r.status, comment=r.comment)
+                    for r in active
+                ],
                 availability_percent=availability_pct.get(athlete_id),
                 wellness_filled=bool(metric and metric.readiness is not None),
                 active_injury=athlete_id in injured,

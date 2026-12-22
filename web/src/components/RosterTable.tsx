@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { RestrictionTag, type Restriction } from "@/components/RestrictionTag";
 import { AthleteAvatar } from "@/components/AthleteAvatar";
 import { Card } from "@/components/ui/Card";
 import { formatDate } from "@/lib/format";
@@ -23,10 +24,12 @@ import type { Team, TeamMember } from "@/types";
 export function RosterTable({
   teamId,
   members,
+  availability,
   otherTeams,
 }: {
   teamId: string;
   members: TeamMember[];
+  availability: Record<string, Restriction>;
   otherTeams: Team[];
 }) {
   const router = useRouter();
@@ -105,8 +108,11 @@ export function RosterTable({
             <Link href={`/teams/${teamId}/athletes/${member.user_id}`} aria-label={`Карточка спортсмена — ${member.name}`}>
               <AthleteAvatar athleteId={member.user_id} name={member.name} avatarUrl={member.avatar_url} />
             </Link>
-            <div className="flex-1">
-              <p className="text-sm text-[var(--text)]">{member.name}</p>
+            <div className="flex-1 min-w-0">
+              <Link href={`/teams/${teamId}/athletes/${member.user_id}`} className="block space-y-1">
+                <p className="text-sm text-[var(--text)]">{member.name}</p>
+                <RestrictionTag restriction={availability[member.user_id]} />
+              </Link>
               <p className="text-xs text-[var(--text-faint)]">в команде с {formatDate(member.since)}</p>
               {errors[member.user_id] && (
                 <p className="text-xs text-[var(--risk)] mt-0.5">{errors[member.user_id]}</p>

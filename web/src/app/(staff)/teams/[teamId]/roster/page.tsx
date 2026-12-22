@@ -23,7 +23,12 @@ export default async function RosterPage({ params }: { params: Promise<{ teamId:
     notFound();
   }
 
-  const members = await api.teamMembers(teamId, token);
+  const [members, squad] = await Promise.all([api.teamMembers(teamId, token), api.squadStatus(teamId, token)]);
+  const availability = Object.fromEntries(
+    squad.players.map(({ athlete_id, availability, icd10_code, restrictions }) => [
+      athlete_id, { availability, icd10_code, restrictions },
+    ]),
+  );
   const otherTeams = teams.filter((t) => t.id !== teamId);
 
   return (
@@ -47,7 +52,7 @@ export default async function RosterPage({ params }: { params: Promise<{ teamId:
         </p>
       )}
 
-      <RosterTable teamId={teamId} members={members} otherTeams={otherTeams} />
+      <RosterTable teamId={teamId} members={members} availability={availability} otherTeams={otherTeams} />
     </div>
   );
 }

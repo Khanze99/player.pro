@@ -5,6 +5,7 @@ import type { AppNotification, SquadPlayer } from '@/api/types';
 import Notifications from '@/app/notifications';
 import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { PlayerRow } from '@/components/CoachHome';
+import { SquadRestrictions } from '@/components/SquadRestrictions';
 import { defaultTheme } from '@/theme/tokens';
 
 const mockPush = jest.fn();
@@ -59,7 +60,7 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-type ElementProps = { children?: ReactNode; today?: boolean; onPress?: () => void };
+type ElementProps = { children?: ReactNode; numberOfLines?: number; ellipsizeMode?: string; today?: boolean; onPress?: () => void };
 function elements(node: ReactNode): ReactElement<ElementProps>[] {
   return Children.toArray(node).flatMap((child) => isValidElement<ElementProps>(child)
     ? [child, ...elements(child.props.children)] : []);
@@ -74,6 +75,79 @@ const player: SquadPlayer = {
   daily_load: 0, load_7d: 100, performance_7d: null, availability: 'full', availability_percent: 100,
   wellness_filled: true, active_injury: false, hr_flag: false, has_pain_points: false, on_period: false,
 };
+
+describe('ограничения в составе', () => {
+  it.each([
+    ['modified', 'ОГРАНИЧЕН', defaultTheme.caution],
+    ['unavailable', 'НЕДОСТУПЕН', defaultTheme.risk],
+  ] as const)('показывает %s одновременно с другими отметками', (availability, label, tint) => {
+    const tree = PlayerRow({
+      player: { ...player, availability, wellness_filled: false, has_pain_points: true, is_birthday: true }, last: false,
+    });
+    expect(textOf(tree)).toContain(label);
+    expect(textOf(tree)).toContain('БЕЗ ОПРОСА');
+    expect(textOf(tree)).toContain('БОЛЬ');
+    expect(JSON.stringify(tree)).toContain(tint);
+  });
+
+  it.each(['modified', 'unavailable'] as const)('ставит код на место подписи %s', availability => {
+    const tree = PlayerRow({
+      player: { ...player, availability, icd10_code: 'S83.5', wellness_filled: false }, last: false,
+    });
+    expect(textOf(tree)).toContain('S83.5');
+    expect(textOf(tree)).not.toMatch(/ОГРАНИЧЕН|НЕДОСТУПЕН/);
+    expect(textOf(tree)).toContain('БЕЗ ОПРОСА');
+  });
+
+  it('показывает комментарии штаба и привязывает код только к медицинскому ограничению', () => {
+    const restricted: SquadPlayer = {
+      ...player, availability: 'unavailable', icd10_code: 'S83.5',
+      restrictions: [
+        { direction: 'medical', status: 'modified', comment: 'Без\nпрыжков' },
+        { direction: 'coaching', status: 'unavailable', comment: 'Пропуск матча' },
+      ],
+    };
+    const row = PlayerRow({ player: restricted, last: false });
+    expect(elements(row).filter(item => item.type === SquadRestrictions)).toHaveLength(1);
+    expect(textOf(row)).not.toContain('S83.5');
+    const lines = SquadRestrictions({ player: restricted })!;
+    const [medical, coaching] = Children.toArray(lines.props.children);
+    expect(textOf(medical)).toMatch(/Медштаб.*S83.5.*Без прыжков/);
+    expect(textOf(coaching)).toMatch(/Тренер.*Пропуск матча/);
+    expect(textOf(coaching)).not.toContain('S83.5');
+    expect(JSON.stringify(medical)).toContain(defaultTheme.caution);
+    expect(JSON.stringify(coaching)).toContain(defaultTheme.risk);
+    expect(SquadRestrictions({ player: { ...restricted, availability: 'full' } })).toBeNull();
+  });
+
+  it('каждому комментарию даёт две строки с многоточием в конце', () => {
+    const lines = SquadRestrictions({ player: {
+      ...player, availability: 'modified',
+      restrictions: [
+        { direction: 'medical', status: 'modified', comment: 'Без прыжков. '.repeat(20) },
+        { direction: 'coaching', status: 'modified', comment: 'Индивидуальная работа. '.repeat(20) },
+      ],
+    } });
+    const comments = elements(lines).filter(node => node.props.numberOfLines !== undefined);
+    expect(comments).toHaveLength(2);
+    for (const comment of comments) {
+      expect(comment.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail' });
+    }
+  });
+
+  it('для старой записи без комментария и кода оставляет источник и статус', () => {
+    const lines = SquadRestrictions({ player: {
+      ...player, availability: 'modified',
+      restrictions: [{ direction: 'medical', status: 'modified', comment: null }],
+    } });
+    expect(textOf(lines)).toMatch(/Медштаб.*Ограничен/);
+  });
+
+  it.each([null, 'full'] as const)('нет отметки при статусе %s даже с травмой', availability => {
+    const tree = PlayerRow({ player: { ...player, availability, active_injury: true, icd10_code: 'S83.5' }, last: false });
+    expect(textOf(tree)).not.toMatch(/ОГРАНИЧЕН|НЕДОСТУПЕН|S83\.5/);
+  });
+});
 
 describe('birthday in the squad and bell', () => {
   it('has an accessible label and a fixed 24px non-shrinking chip', () => {

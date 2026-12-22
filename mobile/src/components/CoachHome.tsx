@@ -14,6 +14,7 @@ import type { SquadPlayer } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { RefreshableScroll } from '@/components/PullToRefresh';
+import { hasSquadRestrictions, SquadRestrictions } from '@/components/SquadRestrictions';
 import { Screen } from '@/components/Screen';
 import { StatTile } from '@/components/StatTile';
 import { HomeHeader } from '@/components/HomeHeader';
@@ -42,6 +43,10 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const photo = player.avatar_url && player.avatar_url !== brokenUrl ? avatar.data : null;
 
+  const availabilityTint = availabilityColor(player.availability, th);
+  const showRestrictions = hasSquadRestrictions(player);
+  const restricted = player.availability === 'modified' || player.availability === 'unavailable';
+  const statusLabel = player.availability ? t(`coach.availability.${player.availability}`) : t('availabilityEditor.unknown');
   const flags: { label: string; color: string }[] = [];
   if (!player.wellness_filled) flags.push({ label: t('coach.noSurvey'), color: th.textMuted });
   if (player.active_injury) flags.push({ label: t('coach.injury'), color: th.risk });
@@ -57,56 +62,71 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
       accessibilityRole="button"
       style={[rowStyles.row, last && { borderBottomWidth: 0 }]}
     >
-      <View style={[rowStyles.badge, { borderColor: zoneColor }]}>
-        {photo ? (
-          <Image
-            source={{ uri: photo }}
-            style={rowStyles.avatar}
-            contentFit="cover"
-            cachePolicy="memory"
-            onError={() => setBrokenUrl(player.avatar_url ?? null)}
-          />
-        ) : null}
-        <Text
-          style={[
-            rowStyles.badgeText,
-            { color: player.readiness != null ? th.text : th.textMuted },
-            photo && [rowStyles.score, { borderColor: zoneColor }],
-          ]}
-        >
-          {player.readiness ?? '—'}
-        </Text>
-      </View>
-      <View style={rowStyles.main}>
-        <View style={rowStyles.nameRow}>
-          <Text style={rowStyles.name} numberOfLines={1}>
-            {player.name}
+      <View style={rowStyles.playerHeader}>
+        <View style={[rowStyles.badge, { borderColor: zoneColor }]}>
+          {photo ? (
+            <Image
+              source={{ uri: photo }}
+              style={rowStyles.avatar}
+              contentFit="cover"
+              cachePolicy="memory"
+              onError={() => setBrokenUrl(player.avatar_url ?? null)}
+            />
+          ) : null}
+          <Text
+            style={[
+              rowStyles.badgeText,
+              { color: player.readiness != null ? th.text : th.textMuted },
+              photo && [rowStyles.score, { borderColor: zoneColor }],
+            ]}
+          >
+            {player.readiness ?? '—'}
           </Text>
-          {player.is_birthday ? <BirthdayBadge today={isToday} /> : null}
         </View>
-        {player.is_birthday ? (
-          <Text style={rowStyles.birthday}>{t(isToday ? 'birthday.today' : 'birthday.onDate')}</Text>
-        ) : null}
-        {flags.length > 0 ? (
-          <View style={rowStyles.flags}>
-            {flags.map(({ label, color }) => (
-              <Text key={label} style={[rowStyles.flag, { color }]}>
-                {label.toUpperCase()}
-              </Text>
-            ))}
+        <View style={rowStyles.main}>
+          <View style={rowStyles.nameRow}>
+            <Text style={rowStyles.name} numberOfLines={1}>
+              {player.name}
+            </Text>
+            {player.is_birthday ? <BirthdayBadge today={isToday} /> : null}
           </View>
-        ) : (
-          <Text style={[rowStyles.flag, { color: th.textMuted }]}>
-            {(player.availability ? t(`coach.availability.${player.availability}`) : t('availabilityEditor.unknown')).toUpperCase()}
+          {player.is_birthday ? (
+            <Text style={rowStyles.birthday}>{t(isToday ? 'birthday.today' : 'birthday.onDate')}</Text>
+          ) : null}
+          {(restricted && !showRestrictions) || flags.length > 0 ? (
+            <View style={rowStyles.flags}>
+              {restricted && !showRestrictions && (
+                <Text
+                  accessibilityLabel={player.icd10_code ? `${statusLabel}, ${player.icd10_code}` : statusLabel}
+                  style={[
+                    rowStyles.flag,
+                    rowStyles.restriction,
+                    { color: availabilityTint, backgroundColor: `${availabilityTint}1A` },
+                  ]}
+                >
+                  {player.icd10_code || statusLabel.toUpperCase()}
+                </Text>
+              )}
+              {flags.map(({ label, color }) => (
+                <Text key={label} style={[rowStyles.flag, { color }]}>
+                  {label.toUpperCase()}
+                </Text>
+              ))}
+            </View>
+          ) : !restricted && (
+            <Text style={[rowStyles.flag, { color: th.textMuted }]}>
+              {statusLabel.toUpperCase()}
+            </Text>
+          )}
+        </View>
+        <View style={rowStyles.side}>
+          <Text style={[rowStyles.acwr, { color: loadZoneColor(player.load_zone) }]}>
+            {player.acwr != null ? player.acwr.toFixed(2) : '—'}
           </Text>
-        )}
+          <View style={[rowStyles.availDot, { backgroundColor: availabilityTint }]} />
+        </View>
       </View>
-      <View style={rowStyles.side}>
-        <Text style={[rowStyles.acwr, { color: loadZoneColor(player.load_zone) }]}>
-          {player.acwr != null ? player.acwr.toFixed(2) : '—'}
-        </Text>
-        <View style={[rowStyles.availDot, { backgroundColor: availabilityColor(player.availability, th) }]} />
-      </View>
+      {showRestrictions && <SquadRestrictions player={player} />}
     </Pressable>
   );
 }
@@ -186,10 +206,8 @@ const makeStyles = (th: Theme) => StyleSheet.create({
 });
 
 const makeRowStyles = (th: Theme) => StyleSheet.create({
+  playerHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.m,
     paddingHorizontal: spacing.l,
     paddingVertical: spacing.m,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -221,7 +239,8 @@ const makeRowStyles = (th: Theme) => StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontFamily: th.font.semibold, fontSize: 15, color: th.text, flexShrink: 1 },
   birthday: { fontFamily: th.font.medium, fontSize: 11, color: th.brandOn },
-  flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
+  flags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s },
+  restriction: { paddingHorizontal: 6, paddingVertical: 3, borderRadius: 4, overflow: 'hidden' },
   flag: { fontFamily: th.font.semibold, fontSize: 10, letterSpacing: 0.8 },
   side: { alignItems: 'flex-end', gap: 6 },
   acwr: { fontFamily: th.font.semibold, fontSize: 14 },

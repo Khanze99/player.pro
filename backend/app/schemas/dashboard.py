@@ -2,8 +2,9 @@ import uuid
 from datetime import date as date_type
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.core.availability import Direction
 from app.models.enums import (
     AvailabilityStatus,
     BodyRegion,
@@ -14,6 +15,12 @@ from app.models.enums import (
     InjuryType,
     SymptomType,
 )
+
+
+class SquadRestrictionOut(BaseModel):
+    direction: Direction
+    status: AvailabilityStatus
+    comment: str | None
 
 
 class SquadPlayerOut(BaseModel):
@@ -32,6 +39,8 @@ class SquadPlayerOut(BaseModel):
     load_7d: float
     performance_7d: float | None
     availability: AvailabilityStatus | None
+    icd10_code: str | None = None
+    restrictions: list[SquadRestrictionOut] = Field(default_factory=list)
     availability_percent: float | None
     wellness_filled: bool
     active_injury: bool

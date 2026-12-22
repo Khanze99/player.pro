@@ -23,6 +23,7 @@ import { activeTeamStore } from '@/auth/activeTeam';
 import { TeamBadge } from '@/components/TeamBadge';
 import { Donut } from '@/components/Donut';
 import { RefreshableScroll } from '@/components/PullToRefresh';
+import { hasSquadRestrictions, SquadRestrictions } from '@/components/SquadRestrictions';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
 import { MicroLabel, ScreenTitle } from '@/components/Typography';
@@ -233,6 +234,13 @@ function PlayerRow({ player, tab }: { player: SquadPlayer; tab: StatusTab }) {
   const { t } = useTranslation();
   const router = useRouter();
 
+  const showRestrictions = hasSquadRestrictions(player);
+  const restricted = player.availability === 'modified' || player.availability === 'unavailable';
+  const code = restricted ? player.icd10_code : null;
+  const statusLabel = player.availability ? t(`coach.availability.${player.availability}`) : t('availabilityEditor.unknown');
+  const restrictionColor = player.availability === 'modified' ? th.caution : th.risk;
+  const restrictionLabel = code && !showRestrictions ? `${statusLabel}, ${code}` : statusLabel;
+
   const view: Record<StatusTab, { value: string; color: string; hint: string }> = {
     readiness: {
       value: player.readiness !== null ? String(player.readiness) : '—',
@@ -268,7 +276,7 @@ function PlayerRow({ player, tab }: { player: SquadPlayer; tab: StatusTab }) {
               ? 'yellow'
               : 'red',
       ),
-      hint: player.availability ? t(`coach.availability.${player.availability}`) : t('availabilityEditor.unknown'),
+      hint: showRestrictions ? statusLabel : code || statusLabel,
     },
   };
   const { value, color, hint } = view[tab];
@@ -277,27 +285,36 @@ function PlayerRow({ player, tab }: { player: SquadPlayer; tab: StatusTab }) {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/athlete/[id]', params: { id: player.athlete_id, name: player.name } })}
-      style={styles.row}
+      style={[styles.row, styles.playerRow]}
     >
-      <View style={[styles.badge, tab === 'availability' && styles.availabilityBadge, { borderColor: color }]}>
-        <Text style={[styles.badgeText, tab === 'availability' && styles.availabilityBadgeText]} numberOfLines={1}>
-          {value}
-        </Text>
+      <View style={styles.playerHeader}>
+        <View style={[styles.badge, tab === 'availability' && styles.availabilityBadge, { borderColor: color }]}>
+          <Text style={[styles.badgeText, tab === 'availability' && styles.availabilityBadgeText]} numberOfLines={1}>
+            {value}
+          </Text>
+        </View>
+        <View style={styles.rowMain}>
+          <Text style={styles.rowTitle} numberOfLines={1}>
+            {player.name}
+          </Text>
+          {(player.position || tab !== 'availability') && (
+            <Text style={styles.rowHint} numberOfLines={1}>{player.position ?? hint}</Text>
+          )}
+          {tab !== 'availability' && restricted && !showRestrictions && (
+            <Text accessibilityLabel={restrictionLabel} style={[styles.rowHint, { color: restrictionColor }]}>
+              {code || statusLabel}
+            </Text>
+          )}
+        </View>
+        <View style={styles.rowSide}>
+          <Text accessibilityLabel={tab === 'availability' ? restrictionLabel : undefined}
+            style={[styles.rowValue, { color: tab === 'availability' && restricted ? restrictionColor : color }]}>{hint}</Text>
+          {player.active_injury ? (
+            <Text style={[styles.rowHint, { color: th.risk }]}>{t('coach.injury')}</Text>
+          ) : null}
+        </View>
       </View>
-      <View style={styles.rowMain}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
-          {player.name}
-        </Text>
-        <Text style={styles.rowHint} numberOfLines={1}>
-          {player.position ?? hint}
-        </Text>
-      </View>
-      <View style={styles.rowSide}>
-        <Text style={[styles.rowValue, { color }]}>{hint}</Text>
-        {player.active_injury ? (
-          <Text style={[styles.rowHint, { color: th.risk }]}>{t('coach.injury')}</Text>
-        ) : null}
-      </View>
+      {showRestrictions && <SquadRestrictions player={player} />}
     </Pressable>
   );
 }
@@ -539,6 +556,8 @@ const makeStyles = (th: Theme) => StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: th.border,
   },
+  playerRow: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
+  playerHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   rowMain: { flex: 1, gap: 2 },
   rowSide: { alignItems: 'flex-end', gap: 2 },
   rowTitle: { fontFamily: th.font.semibold, fontSize: 14, color: th.text },

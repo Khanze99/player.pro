@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { RestrictionTag } from "@/components/RestrictionTag";
 import { AthleteAvatar } from "@/components/AthleteAvatar";
 import { Tag } from "@/components/ui/Tag";
 import { BirthdayBadge } from "@/components/BirthdayBadge";
@@ -60,6 +61,8 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
         const byKey = new Map(breakdown?.components.map((c) => [c.key, c]));
         const stripeColor = zoneColorVar(player.readiness_zone);
         const loadTag = loadZoneTag(player.load_zone);
+        const showRestrictions = !!player.restrictions?.length &&
+          (player.availability === "modified" || player.availability === "unavailable");
 
         return (
           <Link
@@ -68,7 +71,7 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
             prefetch={false}
             className={`grid ${GRID} items-stretch border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--surface-muted)] transition-colors`}
           >
-            <div style={{ backgroundColor: stripeColor }} />
+            <div className={showRestrictions ? "row-span-2" : undefined} style={{ backgroundColor: stripeColor }} />
 
             <div className="flex items-center gap-2 px-3 py-2 min-w-0">
               <AthleteAvatar athleteId={player.athlete_id} name={player.name} avatarUrl={player.avatar_url} />
@@ -79,15 +82,13 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
                 </div>
                 {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{!reportDay ? "Сегодня день рождения" : "День рождения"}</p>}
                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  {!showRestrictions && <RestrictionTag restriction={player} />}
                   {player.position && (
                     <span className="text-[11px] text-[var(--text-faint)]">{player.position}</span>
                   )}
                   {!player.wellness_filled && <Tag color="var(--no-data)">{reasonLabel.no_survey}</Tag>}
                   {player.active_injury && <Tag color="var(--risk)">{reasonLabel.injury}</Tag>}
                   {player.on_period && <Tag color="var(--risk)">Месячные</Tag>}
-                  {player.availability === "unavailable" && (
-                    <Tag color="var(--risk)">{reasonLabel.unavailable}</Tag>
-                  )}
                   {loadTag && <Tag color={loadTag.color}>{loadTag.label}</Tag>}
                 </div>
               </div>
@@ -136,6 +137,11 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
                 {player.readiness ?? "—"}
               </span>
             </div>
+            {showRestrictions && (
+              <div className="col-start-2 -col-end-1 min-w-0 px-3 pb-2">
+                <RestrictionTag restriction={player} />
+              </div>
+            )}
           </Link>
         );
       })}

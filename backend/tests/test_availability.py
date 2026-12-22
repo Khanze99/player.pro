@@ -509,3 +509,70 @@ async def test_icd10_catalog_and_protected_diagnosis(client, db):
     assert (await submit(client, org, "medic", "medical", "full")).status_code == 201
     page = (await client.get(notes, headers=org["medic"]["headers"])).json()
     assert page["current"] is None and page["total"] == 2
+
+
+async def test_squad_only_shows_current_authorized_medical_restriction_code(client, db):
+    from sqlalchemy import delete
+
+    from app.models.availability import InjuryCode
+    from app.models.team import TeamMembership
+    from tests.test_authz import build_org
+
+    org = await build_org(client)
+    db.add(InjuryCode(code="S83.5", title="Тестовый диагноз"))
+    await db.execute(
+        delete(TeamMembership).where(TeamMembership.user_id == uuid.UUID(org["admin"]["user_id"]))
+    )
+    await db.commit()
+    url = f"/api/v1/dashboard/teams/{org['team_id']}/squad-status"
+
+    async def row(role):
+        response = await client.get(url, headers=org[role]["headers"])
+        assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "private, no-store"
+        assert "Тестовый диагноз" not in response.text and "Медицинская запись" not in response.text
+        players = {p["athlete_id"]: p for p in response.json()["players"]}
+        assert players[org["athlete2"]["user_id"]]["icd10_code"] is None
+        assert players[org["athlete2"]["user_id"]]["restrictions"] == []
+        return players[org["athlete1"]["user_id"]]
+
+    args = (client, org, "medic", "medical")
+    assert (
+        await submit(
+            *args, "modified", icd10_code="S83.5", medical_note="Медицинская запись", comment="Без прыжков"
+        )
+    ).status_code == 201
+    for role in ("medic", "coach"):
+        player = await row(role)
+        assert player["availability"] == "modified" and player["icd10_code"] == "S83.5"
+        assert player["restrictions"] == [
+            {"direction": "medical", "status": "modified", "comment": "Без прыжков"}
+        ]
+    admin = await row("admin")
+    assert admin["icd10_code"] is None and admin["restrictions"] == []
+    assert (
+        await submit(client, org, "coach", "coaching", "unavailable", comment="Пропуск матча")
+    ).status_code == 201
+    player = await row("coach")
+    assert player["availability"] == "unavailable" and player["icd10_code"] == "S83.5"
+    coach = {"direction": "coaching", "status": "unavailable", "comment": "Пропуск матча"}
+    assert player["restrictions"] == [
+        {"direction": "medical", "status": "modified", "comment": "Без прыжков"},
+        coach,
+    ]
+    assert (await submit(*args, "modified")).status_code == 201
+    assert (await row("coach"))["icd10_code"] is None
+    assert (await submit(*args, "full", icd10_code="S83.5")).status_code == 201
+    player = await row("coach")
+    assert player["availability"] == "unavailable" and player["icd10_code"] is None
+    assert player["restrictions"] == [coach]
+    assert (await submit(*args, "unavailable", icd10_code="S83.5")).status_code == 201
+    assert (await row("coach"))["icd10_code"] == "S83.5"
+    revoked = await client.put(
+        "/api/v1/consents/policy",
+        json={"kind": "health_data", "granted": False},
+        headers=org["athlete1"]["headers"],
+    )
+    assert revoked.is_success
+    hidden = await row("medic")
+    assert hidden["icd10_code"] is None and hidden["restrictions"] == []
