@@ -48,6 +48,7 @@ class SquadPlayerOut(BaseModel):
 class SquadStatusOut(BaseModel):
     team_id: uuid.UUID
     date: date_type
+    today: date_type  # Верхняя граница календаря в часовом поясе организации.
     is_today: bool = True
     can_upload_avatars: bool = False
     players: list[SquadPlayerOut]

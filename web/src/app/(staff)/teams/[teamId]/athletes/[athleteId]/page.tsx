@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/Card";
 import { WellnessHistoryPanel } from "@/components/WellnessHistoryPanel";
 import { WellnessHistoryTable } from "@/components/WellnessHistoryTable";
 import { api, ApiError } from "@/lib/api";
+import type { ReportSearchParams } from "@/lib/reportSquad";
 import { requireSession } from "@/lib/session";
 import { MEDICAL_ROLES } from "@/lib/teamRoles";
 import { zoneColorVar } from "@/lib/zone";
@@ -28,15 +29,24 @@ import type {
   WellnessEntry,
 } from "@/types";
 
+import { AthleteDayReport } from "./AthleteDayReport";
+
 const HISTORY_DAYS = 90;
 
 export default async function AthletePage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<ReportSearchParams>;
   params: Promise<{ teamId: string; athleteId: string }>;
 }) {
   const { teamId, athleteId } = await params;
   const { token } = await requireSession();
+
+  const { day } = await searchParams;
+  if (day !== undefined) {
+    return <AthleteDayReport teamId={teamId} athleteId={athleteId} token={token} day={day} />;
+  }
 
   // Имя/позиция игрока — из той же строки Squad Status, отдельного /users/{id}
   // эндпоинта на бэкенде для этого нет, а дублировать его ради ярлыка не нужно.

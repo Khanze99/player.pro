@@ -8,11 +8,7 @@ import { zoneFromNormalized } from "@/lib/wellness";
 import { zoneColorVar } from "@/lib/zone";
 import type { ReadinessBreakdown, ReadinessComponent, SquadPlayer } from "@/types";
 
-// Плотная построчная сводка «что игрок сегодня записал» — не агрегаты, не тренды,
-// а именно сырые значения опроса за день (раздел 6.4 ТЗ, 5 критериев Readiness),
-// с подсветкой того, что тянет балл вниз. Клик по строке → отчёт по игроку с
-// разбивкой/трендами (там уже усреднённая аналитика, здесь — только сегодня).
-
+// Значения опроса за выбранный день с переходом к отчёту игрока.
 const COLUMNS: { key: ReadinessComponent["key"]; label: string }[] = [
   { key: "sleep_quality", label: "Сон" },
   { key: "energy", label: "Энергия" },
@@ -37,16 +33,16 @@ interface Props {
   teamId: string;
   players: SquadPlayer[];
   breakdowns: Record<string, ReadinessBreakdown | null>;
-  isToday?: boolean;
+  reportDay?: string;
 }
 
-export function DailyReportTable({ teamId, players, breakdowns, isToday = false }: Props) {
+export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Props) {
   if (players.length === 0) {
     return <p className="text-[var(--text-muted)] py-8 text-center">В команде пока нет игроков.</p>;
   }
 
   return (
-    <div className="border border-[var(--border)] bg-[var(--surface)]">
+    <div className="min-w-[592px] border border-[var(--border)] bg-[var(--surface)]">
       <div className={`grid ${GRID} items-center text-[11px] text-[var(--text-faint)] uppercase tracking-wide border-b border-[var(--border)]`}>
         <div />
         <div className="px-3 py-2">Игрок</div>
@@ -68,7 +64,8 @@ export function DailyReportTable({ teamId, players, breakdowns, isToday = false 
         return (
           <Link
             key={player.athlete_id}
-            href={`/teams/${teamId}/athletes/${player.athlete_id}`}
+            href={`/teams/${teamId}/athletes/${player.athlete_id}${reportDay ? `?day=${reportDay}` : ""}`}
+            prefetch={false}
             className={`grid ${GRID} items-stretch border-b border-[var(--border)] last:border-b-0 hover:bg-[var(--surface-muted)] transition-colors`}
           >
             <div style={{ backgroundColor: stripeColor }} />
@@ -78,9 +75,9 @@ export function DailyReportTable({ teamId, players, breakdowns, isToday = false 
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <p className="font-medium text-[var(--text)] truncate">{player.name || "Спортсмен"}</p>
-                  {player.is_birthday && <BirthdayBadge label={isToday ? "Сегодня день рождения" : "День рождения"} />}
+                  {player.is_birthday && <BirthdayBadge label={!reportDay ? "Сегодня день рождения" : "День рождения"} />}
                 </div>
-                {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{isToday ? "Сегодня день рождения" : "День рождения"}</p>}
+                {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{!reportDay ? "Сегодня день рождения" : "День рождения"}</p>}
                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                   {player.position && (
                     <span className="text-[11px] text-[var(--text-faint)]">{player.position}</span>

@@ -72,6 +72,12 @@ export interface SquadPlayer {
   load_7d: number;
   performance_7d: number | null;
   availability: AvailabilityStatus | null;
+  icd10_code?: string | null;
+  restrictions?: {
+    direction: "medical" | "coaching";
+    status: "modified" | "unavailable";
+    comment: string | null;
+  }[];
   availability_percent: number | null;
   wellness_filled: boolean;
   active_injury: boolean;
@@ -85,6 +91,7 @@ export interface SquadStatus {
   can_upload_avatars?: boolean;
   team_id: string;
   date: string;
+  today: string;
   is_today?: boolean;
   players: SquadPlayer[];
 }

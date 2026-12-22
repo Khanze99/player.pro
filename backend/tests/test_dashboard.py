@@ -254,6 +254,42 @@ async def test_alerts_flag_risk_players(db):
 # ------------------------------------------------------------------ Squad Status
 
 
+async def test_previous_day_report_uses_that_days_wellness_and_injuries(db):
+    team_id, (first, second) = await _team_with_athletes(db, 2)
+    today = await dashboard_service.local_today(db, team_id)
+    day = today - timedelta(days=2)
+    db.add(WellnessEntry(athlete_id=first, date=day, mood=8, energy=7, sleep_quality=9, stress=2, soreness=3))
+    db.add(
+        WellnessEntry(athlete_id=first, date=today, mood=4, energy=3, sleep_quality=5, stress=6, soreness=7)
+    )
+    for athlete, start, end in [(first, day, day + timedelta(days=1)), (second, today, None)]:
+        db.add(
+            InjuryRecord(
+                athlete_id=athlete,
+                type="Ушиб",
+                severity=InjurySeverity.minor,
+                status=InjuryStatus.closed if end else InjuryStatus.active,
+                start_date=start,
+                end_date=end,
+                created_by=athlete,
+            )
+        )
+    await db.commit()
+    await analytics_service.recalc_athlete(db, first, end_date=today)
+
+    report = await dashboard_service.squad_status(db, team_id, day)
+    assert report.today == today and report.date == day and not report.is_today
+    players = {p.athlete_id: p for p in report.players}
+    assert players[first].active_injury and players[first].wellness_filled
+    assert not players[second].active_injury and not players[second].wellness_filled
+    summary = await dashboard_service.team_summary(db, team_id, day)
+    assert summary.date == day and summary.wellness.avg_energy == 7
+    empty = await dashboard_service.squad_status(db, team_id, day + timedelta(days=1))
+    assert all(not p.active_injury and not p.wellness_filled for p in empty.players)
+    current = await dashboard_service.squad_status(db, team_id, today)
+    assert {p.athlete_id for p in current.players if p.active_injury} == {second}
+
+
 async def test_squad_status_flags_athletes_with_pain_points(db):
     """Отметил хоть одну точку на карте боли сегодня: has_pain_points=True,
     независимо от того, оформлена ли она как InjuryRecord (другой флаг,

@@ -79,11 +79,17 @@ async def _current_availability(
     return {key: value for key, timeline in timelines.items() if (value := timeline.status(day)) is not None}
 
 
-async def _active_injuries(db: AsyncSession, athlete_ids: list[uuid.UUID]) -> set[uuid.UUID]:
-    rows = await db.execute(
-        select(InjuryRecord.athlete_id.distinct()).where(
-            InjuryRecord.athlete_id.in_(athlete_ids), InjuryRecord.status == InjuryStatus.active
+async def _active_injuries(
+    db: AsyncSession, athlete_ids: list[uuid.UUID], day: date, today: date
+) -> set[uuid.UUID]:
+    active = InjuryRecord.status == InjuryStatus.active
+    if day < today:
+        # У уже закрытой травмы учитываем период до даты возвращения.
+        active = (InjuryRecord.start_date <= day) & (
+            (InjuryRecord.end_date > day) | (InjuryRecord.end_date.is_(None) & active)
         )
+    rows = await db.execute(
+        select(InjuryRecord.athlete_id.distinct()).where(InjuryRecord.athlete_id.in_(athlete_ids), active)
     )
     return set(rows.scalars())
 
@@ -150,7 +156,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     athletes = await _team_athletes(db, team_id)
     athlete_ids = [athlete_id for athlete_id, _, _ in athletes]
     if not athlete_ids:
-        return SquadStatusOut(team_id=team_id, date=day, is_today=day == today, players=[])
+        return SquadStatusOut(team_id=team_id, date=day, today=today, is_today=day == today, players=[])
 
     metrics_rows = await db.execute(
         select(DailyMetric).where(DailyMetric.athlete_id.in_(athlete_ids), DailyMetric.date == day)
@@ -178,7 +184,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     availability = {
         key: value for key, timeline in timelines.items() if (value := timeline.status(day)) is not None
     }
-    injured = await _active_injuries(db, athlete_ids)
+    injured = await _active_injuries(db, athlete_ids, day, today)
     pain_marked = await _pain_marked_today(db, athlete_ids, day)
     on_period = await _on_period_today(db, athlete_ids, day)
     window = await _window_metrics(db, athlete_ids, day, LOAD_WINDOW_DAYS)
@@ -220,7 +226,7 @@ async def squad_status(db: AsyncSession, team_id: uuid.UUID, day: date) -> Squad
     players.sort(
         key=lambda p: (zone_rank.get(p.readiness_zone, 2), p.readiness if p.readiness is not None else 101)
     )
-    return SquadStatusOut(team_id=team_id, date=day, is_today=day == today, players=players)
+    return SquadStatusOut(team_id=team_id, date=day, today=today, is_today=day == today, players=players)
 
 
 def _gauge(

@@ -30,9 +30,11 @@ function formatValue(value: number): string {
 export function ReadinessBreakdownPanel({
   athleteId,
   latestDate,
+  dayOnly = false,
 }: {
   athleteId: string;
   latestDate: string | null;
+  dayOnly?: boolean;
 }) {
   const [windowSize, setWindowSize] = useState<Window>("day");
   const [day, setDay] = useState<ReadinessBreakdown | null>(null);
@@ -79,7 +81,7 @@ export function ReadinessBreakdownPanel({
     <Card>
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-medium text-[var(--text)]">Из чего складывается балл</h2>
-        <div className="flex gap-1">
+        {!dayOnly && <div className="flex gap-1">
           {WINDOWS.map((w) => (
             <button
               key={w}
@@ -93,7 +95,7 @@ export function ReadinessBreakdownPanel({
               {w === "day" ? "День" : `${w} дн.`}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       {loading && !components ? (

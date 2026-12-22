@@ -91,6 +91,12 @@ function qs(params: Record<string, string | undefined>): string {
   return `?${new URLSearchParams(entries).toString()}`;
 }
 
+function historyQuery(period: number | { day: string }) {
+  return typeof period === "number"
+    ? qs({ date_from: daysAgoISO(period) })
+    : qs({ date_from: period.day, date_to: period.day });
+}
+
 export const api = {
   notifications: (token: string, limit: number, cursor?: string | null) =>
     request<NotificationPage>(
@@ -117,23 +123,23 @@ export const api = {
   transferMember: (fromTeamId: string, userId: string, token: string, data: TransferPayload) =>
     post<TeamMember>(`/teams/${fromTeamId}/members/${userId}/transfer`, token, data),
 
-  squadStatus: (teamId: string, token: string) =>
-    request<SquadStatus>(`/dashboard/teams/${teamId}/squad-status`, token),
+  squadStatus: (teamId: string, token: string, day?: string) =>
+    request<SquadStatus>(`/dashboard/teams/${teamId}/squad-status${qs({ day })}`, token),
 
-  teamSummary: (teamId: string, token: string) =>
-    request<TeamSummary>(`/dashboard/teams/${teamId}/summary`, token),
+  teamSummary: (teamId: string, token: string, day?: string) =>
+    request<TeamSummary>(`/dashboard/teams/${teamId}/summary${qs({ day })}`, token),
 
   athleteMetrics: (athleteId: string, token: string, days = 28) =>
     request<DailyMetric[]>(`/analytics/athletes/${athleteId}/metrics${qs({ date_from: daysAgoISO(days) })}`, token),
 
-  rpeHistory: (athleteId: string, token: string, days = 30) =>
-    request<RpeEntry[]>(`/rpe/athletes/${athleteId}${qs({ date_from: daysAgoISO(days) })}`, token),
+  rpeHistory: (athleteId: string, token: string, period: number | { day: string } = 30) =>
+    request<RpeEntry[]>(`/rpe/athletes/${athleteId}${historyQuery(period)}`, token),
 
   // WellnessEntry зеркалит WellnessOut целиком, включая мед. деталь (карта боли,
   // описания травмы/недомогания, комментарий) — docs/plan-web-day-detail.md,
   // доступ не разграничен по роли (как и в мобилке).
-  wellnessHistory: (athleteId: string, token: string, days = 30) =>
-    request<WellnessEntry[]>(`/wellness/athletes/${athleteId}${qs({ date_from: daysAgoISO(days) })}`, token),
+  wellnessHistory: (athleteId: string, token: string, period: number | { day: string } = 30) =>
+    request<WellnessEntry[]>(`/wellness/athletes/${athleteId}${historyQuery(period)}`, token),
 
   wellnessHistorySeries: (teamId: string, athleteId: string, token: string, dateFrom?: string, dateTo?: string) =>
     request<WellnessHistory>(

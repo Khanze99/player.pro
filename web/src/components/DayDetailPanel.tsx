@@ -58,7 +58,7 @@ export function DayDetailPanel({
     <Card>
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-medium text-[var(--text)]">День целиком</h2>
-        <select
+        {sorted.length > 1 ? <select
           value={entry.date}
           onChange={(e) => setDate(e.target.value)}
           className="text-xs font-medium px-2 py-1 rounded-sm border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
@@ -68,7 +68,7 @@ export function DayDetailPanel({
               {formatDate(e.date)}
             </option>
           ))}
-        </select>
+        </select> : <span className="text-xs text-[var(--text-muted)]">{formatDate(entry.date)}</span>}
       </div>
 
       <div className="space-y-6">

@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
 
 import { formatDate } from "@/lib/format";
+import { shiftDay } from "@/lib/reportDay";
 import { wellnessZone } from "@/lib/wellness";
 import { zoneColorVar } from "@/lib/zone";
 import type { WellnessHistory, WellnessHistoryDay, WellnessHistoryEvent, WellnessMetric } from "@/types/wellness-history";
@@ -20,12 +21,6 @@ const METRICS: MetricDefinition[] = [
 ];
 const TABLE_KEYS: WellnessMetric[] = ["sleep_quality", "energy", "soreness", "stress", "mood"];
 const number = (value: number) => value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
-
-function shiftDay(day: string, offset: number): string {
-  const date = new Date(`${day}T12:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
-}
 
 function validPeriod(period: Period, today: string): boolean {
   const valid = (day: string) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
