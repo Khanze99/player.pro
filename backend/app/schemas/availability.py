@@ -3,7 +3,7 @@ from datetime import date as date_type
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.availability import Direction
 from app.models.enums import AvailabilityStatus
@@ -37,7 +37,13 @@ class AvailabilitySummaryOut(BaseModel):
     tracked_days: int = 0
 
 
-class AvailabilityChangeIn(BaseModel):
+class RestrictionDates(BaseModel):
+    injury_date: date_type | None = None
+    expected_return_date: date_type | None = None
+    surgery_date: date_type | None = None
+
+
+class AvailabilityChangeIn(RestrictionDates):
     model_config = ConfigDict(extra="forbid")
 
     athlete_id: uuid.UUID
@@ -49,8 +55,21 @@ class AvailabilityChangeIn(BaseModel):
     expected_version: int = Field(ge=0)
     request_id: uuid.UUID
 
+    @model_validator(mode="after")
+    def validate_dates(self) -> "AvailabilityChangeIn":
+        if self.status == AvailabilityStatus.full and any(
+            (self.injury_date, self.expected_return_date, self.surgery_date)
+        ):
+            raise ValueError("Даты травмы, возобновления и операции относятся только к ограничениям")
+        if self.injury_date:
+            if self.expected_return_date and self.expected_return_date < self.injury_date:
+                raise ValueError("Возобновление тренировок не может быть раньше травмы")
+            if self.surgery_date and self.surgery_date < self.injury_date:
+                raise ValueError("Операция не может быть раньше травмы")
+        return self
 
-class AvailabilityChangeOut(BaseModel):
+
+class AvailabilityChangeOut(RestrictionDates):
     id: uuid.UUID
     athlete_id: uuid.UUID
     direction: Direction

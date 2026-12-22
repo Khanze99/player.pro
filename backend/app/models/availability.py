@@ -60,6 +60,9 @@ class AvailabilityChange(Base):
     actor_role: Mapped[str] = mapped_column(String(16))
     comment: Mapped[str | None] = mapped_column(String(1000))
     medical_note: Mapped[str | None] = mapped_column(String(2000))
+    injury_date: Mapped[date_type | None]
+    expected_return_date: Mapped[date_type | None]
+    surgery_date: Mapped[date_type | None]
     source: Mapped[str] = mapped_column(String(16), default="manual")
     version: Mapped[int]
     request_id: Mapped[uuid.UUID] = mapped_column(unique=True)

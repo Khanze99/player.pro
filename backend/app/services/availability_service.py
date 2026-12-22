@@ -99,6 +99,9 @@ def _change_out(change: AvailabilityChange, authors: dict[uuid.UUID, str]) -> Av
         actor_name=authors.get(change.actor_id, "—"),
         actor_role=change.actor_role,
         comment=change.comment,
+        injury_date=change.injury_date,
+        expected_return_date=change.expected_return_date,
+        surgery_date=change.surgery_date,
         source=change.source,
         version=change.version,
         created_at=change.created_at,
@@ -252,8 +255,12 @@ async def _locked_baseline(db: AsyncSession, athlete_id: uuid.UUID) -> Availabil
 def _validate_change(data: AvailabilityChangeIn, baseline: AvailabilityBaseline, today: date) -> None:
     if data.expected_version != baseline.version:
         raise AvailabilityError("conflict", "Статус уже изменён. Обновите данные и повторите сохранение")
-    if not baseline.start_date <= data.date <= today:
-        raise AvailabilityError("invalid", "Дата должна быть между началом учёта и сегодняшним днём")
+    if data.injury_date and data.injury_date > today:
+        raise AvailabilityError("invalid", "Дата травмы не может быть в будущем")
+    if data.date > today:
+        raise AvailabilityError("invalid", "Дата изменения статуса не может быть в будущем")
+    if data.status == AvailabilityStatus.full and data.date < baseline.start_date:
+        raise AvailabilityError("invalid", "Снять ограничение можно только с начала учёта")
 
 
 def _assert_replay(change: AvailabilityChange, actor: User, data: AvailabilityChangeIn) -> None:
@@ -265,6 +272,9 @@ def _assert_replay(change: AvailabilityChange, actor: User, data: AvailabilityCh
         and change.status == data.status
         and change.comment == data.comment
         and change.medical_note == (data.medical_note or None)
+        and change.injury_date == data.injury_date
+        and change.expected_return_date == data.expected_return_date
+        and change.surgery_date == data.surgery_date
     )
     if not same:
         raise AvailabilityError("conflict", "Этот идентификатор запроса уже использован")
@@ -316,9 +326,16 @@ def _audit_change(
 
 async def save_change(db: AsyncSession, actor: User, data: AvailabilityChangeIn) -> AvailabilitySavedOut:
     roles = await authz.availability_roles(db, actor, data.athlete_id)
-    if data.direction not in _editable(roles) or (
-        data.medical_note is not None and data.direction != "medical"
-    ):
+    medical_details = any(
+        value is not None
+        for value in (
+            data.medical_note,
+            data.injury_date,
+            data.expected_return_date,
+            data.surgery_date,
+        )
+    )
+    if data.direction not in _editable(roles) or (medical_details and data.direction != "medical"):
         raise AvailabilityError("forbidden", "Нельзя менять чужое направление доступности")
     await _require_details(db, actor, data.athlete_id)
     # Serialize the global idempotency key even when two requests target different athletes.

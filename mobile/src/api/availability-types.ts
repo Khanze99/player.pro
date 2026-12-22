@@ -1,6 +1,8 @@
+import type { InjuryDates } from "./availabilityDates";
+
 export type AvailabilityStatus = "full" | "modified" | "unavailable";
 export type AvailabilityDirection = "medical" | "coaching";
-export interface AvailabilityChange {
+export interface AvailabilityChange extends InjuryDates {
   id: string;
   athlete_id: string;
   direction: AvailabilityDirection;
@@ -38,7 +40,7 @@ export interface AvailabilityState {
     unavailable_days: number;
   };
 }
-export interface AvailabilityPayload {
+export interface AvailabilityPayload extends InjuryDates {
   athlete_id: string;
   direction: AvailabilityDirection;
   date: string;

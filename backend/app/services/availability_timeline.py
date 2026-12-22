@@ -60,7 +60,11 @@ class Timeline:
         )
 
     def history(self, date_from: date, date_to: date) -> list[AvailabilityOut]:
-        days = {r.date for r in self.legacy} | {c.date for c in self.changes}
+        days = {r.date for r in self.legacy}
+        if self.baseline:
+            # В журнале остаётся фактическая дата. В статистике клуба ограничение
+            # действует с первого учтённого дня, не заменяя архивные статусы.
+            days.update(max(c.date, self.baseline.start_date) for c in self.changes)
         result = []
         for day in sorted(d for d in days if date_from <= d <= date_to):
             if not self.baseline or day < self.baseline.start_date:

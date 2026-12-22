@@ -105,8 +105,11 @@ async def test_comment_validation_dates_conflict_and_replay(client):
         response = await submit(client, org, "coach", "coaching", "modified", comment=comment)
         assert response.status_code == 422
         assert '"input"' not in response.text
-    for day in (date.today() + timedelta(days=1), date.today() - timedelta(days=1)):
-        assert (await submit(client, org, "coach", "coaching", "modified", date=str(day))).status_code == 422
+    for status, day in (
+        ("modified", date.today() + timedelta(days=1)),
+        ("full", date.today() - timedelta(days=1)),
+    ):
+        assert (await submit(client, org, "coach", "coaching", status, date=str(day))).status_code == 422
     request_id = str(uuid.uuid4())
     response = await submit(client, org, "coach", "coaching", "modified", request_id=request_id)
     assert response.status_code == 201, response.text
@@ -370,3 +373,84 @@ async def test_staff_role_does_not_make_another_staff_member_an_athlete(client):
     org = await build_org(client)
     response = await submit(client, org, "coach", "coaching", "modified", athlete_id=org["medic"]["user_id"])
     assert response.status_code == 403
+
+
+async def test_backdated_injury_and_estimates_follow_change_and_preserve_tracking(client, db):
+    from app.models.availability import AvailabilityBaseline
+    from tests.test_authz import build_org
+
+    org = await build_org(client)
+    athlete_id = org["athlete1"]["user_id"]
+    url = f"/api/v1/availability/athletes/{athlete_id}"
+    baseline = await db.get(AvailabilityBaseline, uuid.UUID(athlete_id))
+    today = baseline.start_date
+    baseline.start_date = today - timedelta(days=5)
+    await db.commit()
+    dates = dict(
+        injury_date=str(today - timedelta(days=60)),
+        surgery_date=str(today + timedelta(days=5)),
+        expected_return_date=str(today + timedelta(days=25)),
+    )
+    request_id = str(uuid.uuid4())
+    payload = dict(date=str(today - timedelta(days=3)), request_id=request_id, **dates)
+    response = await submit(client, org, "medic", "medical", "unavailable", **payload)
+    assert response.status_code == 201, response.text
+    state = response.json()["state"]
+    assert state["summary"]["tracked_days"] == 6
+    assert state["summary"]["unavailable_days"] == 4
+    for field, value in dates.items():
+        assert state["medical"]["change"][field] == value
+        assert response.json()["change"][field] == value
+    replay = await submit(client, org, "medic", "medical", "unavailable", **payload)
+    assert replay.json()["change"]["id"] == response.json()["change"]["id"]
+    payload["surgery_date"] = str(today)
+    assert (await submit(client, org, "medic", "medical", "unavailable", **payload)).status_code == 409
+    for role in ("athlete1", "coach", "medic"):
+        history = await client.get(url + "/changes", headers=org[role]["headers"])
+        assert history.json()["items"][0]["injury_date"] == dates["injury_date"]
+    assert (await client.get(url + "/changes", headers=org["athlete2"]["headers"])).status_code == 403
+    result = await submit(client, org, "medic", "medical", "full")
+    assert result.json()["state"]["medical"]["change"]["injury_date"] is None
+    assert result.json()["state"]["status"] == "full"
+
+
+async def test_restriction_date_validation_and_permissions(client):
+    from tests.test_authz import build_org
+
+    org = await build_org(client)
+    for fields in (
+        {"injury_date": "2026-02-30"},
+        {"injury_date": "2099-12-01"},
+        {"injury_date": "2024-02-29", "expected_return_date": "2024-02-28"},
+        {"injury_date": "2024-02-29", "surgery_date": "2024-02-28"},
+    ):
+        assert (await submit(client, org, "medic", "medical", "modified", **fields)).status_code == 422
+    for field in ("injury_date", "expected_return_date", "surgery_date"):
+        fields = {field: "2024-02-29"}
+        assert (await submit(client, org, "medic", "medical", "full", **fields)).status_code == 422
+        assert (await submit(client, org, "coach", "coaching", "modified", **fields)).status_code == 403
+    saved = await submit(client, org, "medic", "medical", "modified", expected_return_date="2024-02-29")
+    assert saved.json()["state"]["status"] == "modified"
+
+
+@pytest.mark.parametrize("role,direction", [("medic", "medical"), ("coach", "coaching")])
+async def test_restriction_can_predate_tracking_without_overwriting_later_decisions(client, role, direction):
+    from tests.test_authz import build_org
+
+    org = await build_org(client)
+    url = f"/api/v1/availability/athletes/{org['athlete1']['user_id']}"
+    headers = org[role]["headers"]
+    today = (await client.get(url + "/state", headers=headers)).json()["today"]
+    earlier = str(date.fromisoformat(today) - timedelta(days=14))
+    response = await submit(client, org, role, direction, "modified", date=earlier)
+    assert response.status_code == 201
+    state = response.json()["state"]
+    assert state[direction]["effective_from"] == earlier
+    assert state["status"] == "modified"
+    assert state["summary"]["tracked_days"] == state["summary"]["modified_days"] == 1
+    assert (await client.get(url + "/changes", headers=headers)).json()["items"][0]["date"] == earlier
+    history = await client.get(url, headers=headers)
+    assert [(item["date"], item["status"]) for item in history.json()] == [(today, "modified")]
+    assert (await submit(client, org, role, direction, "full")).status_code == 201
+    backfill = await submit(client, org, role, direction, "unavailable", date=earlier)
+    assert backfill.json()["state"]["status"] == "full"
