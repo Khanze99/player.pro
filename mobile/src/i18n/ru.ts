@@ -59,10 +59,10 @@ export default {
   },
   auth: {
     welcomeTitle: 'PlayerPro',
-    welcomeSubtitle: 'Введи телефон или почту',
-    identifierPlaceholder: 'Телефон или email',
+    welcomeSubtitle: 'Введи адрес электронной почты',
+    identifierPlaceholder: 'name@example.com',
     sendCode: 'Получить код',
-    otpTitle: 'Код из SMS/почты',
+    otpTitle: 'Код подтверждения',
     otpSubtitle: 'Отправили на {{identifier}}',
     otpInvalid: 'Неверный код. Попробуй ещё раз',
     pinSetupTitle: 'Придумай PIN',
@@ -70,7 +70,7 @@ export default {
     pinMismatch: 'PIN не совпал. Начнём заново',
     pinTitle: 'Введи PIN',
     pinError: 'Неверный PIN. Осталось попыток: {{count}}',
-    pinFallback: 'Войти по коду из SMS/почты',
+    pinFallback: 'Войти по коду из письма',
   },
   onboarding: {
     profileTitle: 'Как тебя зовут?',
@@ -392,7 +392,7 @@ export default {
   },
   invite: {
     title: 'Приглашение',
-    identifierLabel: 'Телефон или email',
+    identifierLabel: 'Электронная почта',
     nameLabel: 'ФИО (необязательно)',
     namePlaceholder: 'Иванов Иван Петрович',
     orgHint: 'Организация: {{org}}',

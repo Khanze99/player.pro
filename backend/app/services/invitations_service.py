@@ -63,7 +63,9 @@ async def create_invitation(
     await authz.require_invitation_sender(
         db, sender, data.team_ids, global_role=data.global_role, team_role=data.team_role
     )
-    kind, value = normalize_identifier(data.identifier)
+    kind, value = normalize_identifier(
+        data.identifier, invalid_detail="Укажите корректный адрес электронной почты для приглашения"
+    )
     teams = await _target_teams(db, sender.org_id, data.team_ids)
     existing_user = await _find_user(db, kind, value)
     if existing_user is not None:

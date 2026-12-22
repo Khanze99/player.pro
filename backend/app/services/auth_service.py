@@ -46,7 +46,9 @@ def _strip_mailto_link(value: str) -> str:
     return stripped.split("?", 1)[0]
 
 
-def normalize_identifier(identifier: str) -> tuple[str, str]:
+def normalize_identifier(
+    identifier: str, *, invalid_detail: str = "Укажите корректный телефон или email"
+) -> tuple[str, str]:
     """Возвращает ("email"|"phone", нормализованное значение) или бросает 422."""
     value = _strip_mailto_link(identifier.strip().lower())
     if _EMAIL_RE.match(value):
@@ -56,7 +58,7 @@ def normalize_identifier(identifier: str) -> tuple[str, str]:
         return "phone", phone
     raise HTTPException(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        detail="Укажите корректный телефон или email",
+        detail=invalid_detail,
     )
 
 
@@ -88,7 +90,9 @@ class _OtpIdentity:
 
 def _otp_identity(identifier: str, operation: OtpOperation) -> _OtpIdentity:
     try:
-        kind, value = normalize_identifier(identifier)
+        kind, value = normalize_identifier(
+            identifier, invalid_detail="Укажите корректный адрес электронной почты"
+        )
     except HTTPException:
         AuthAttempt(operation).emit(f"otp_{operation}_rejected", "invalid_identifier")
         raise

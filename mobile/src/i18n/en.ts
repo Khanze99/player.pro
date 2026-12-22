@@ -57,10 +57,10 @@ const en: typeof ru = {
   },
   auth: {
     welcomeTitle: 'PlayerPro',
-    welcomeSubtitle: 'Enter your phone or email',
-    identifierPlaceholder: 'Phone or email',
+    welcomeSubtitle: 'Enter your email address',
+    identifierPlaceholder: 'name@example.com',
     sendCode: 'Get code',
-    otpTitle: 'Code from SMS/email',
+    otpTitle: 'Verification code',
     otpSubtitle: 'Sent to {{identifier}}',
     otpInvalid: 'Wrong code. Try again',
     pinSetupTitle: 'Create a PIN',
@@ -68,7 +68,7 @@ const en: typeof ru = {
     pinMismatch: 'PINs do not match. Start over',
     pinTitle: 'Enter PIN',
     pinError: 'Wrong PIN. Attempts left: {{count}}',
-    pinFallback: 'Sign in with SMS/email code',
+    pinFallback: 'Sign in with a code sent by email',
   },
   onboarding: {
     profileTitle: 'What is your name?',
@@ -389,7 +389,7 @@ const en: typeof ru = {
   },
   invite: {
     title: 'Invitation',
-    identifierLabel: 'Phone or email',
+    identifierLabel: 'Email address',
     nameLabel: 'Full name (optional)',
     namePlaceholder: 'Ivanov Ivan',
     orgHint: 'Organization: {{org}}',

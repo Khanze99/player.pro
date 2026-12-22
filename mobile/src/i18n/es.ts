@@ -61,10 +61,10 @@ const es: typeof ru = {
   },
   auth: {
     welcomeTitle: 'PlayerPro',
-    welcomeSubtitle: 'Introduce tu teléfono o email',
-    identifierPlaceholder: 'Teléfono o email',
+    welcomeSubtitle: 'Introduce tu correo electrónico',
+    identifierPlaceholder: 'name@example.com',
     sendCode: 'Recibir código',
-    otpTitle: 'Código de SMS/email',
+    otpTitle: 'Código de verificación',
     otpSubtitle: 'Enviado a {{identifier}}',
     otpInvalid: 'Código incorrecto. Inténtalo de nuevo',
     pinSetupTitle: 'Crea un PIN',
@@ -72,7 +72,7 @@ const es: typeof ru = {
     pinMismatch: 'Los PIN no coinciden. Empecemos de nuevo',
     pinTitle: 'Introduce el PIN',
     pinError: 'PIN incorrecto. Intentos restantes: {{count}}',
-    pinFallback: 'Entrar con código de SMS/email',
+    pinFallback: 'Entrar con un código enviado por correo',
   },
   onboarding: {
     profileTitle: '¿Cómo te llamas?',
@@ -393,7 +393,7 @@ const es: typeof ru = {
   },
   invite: {
     title: 'Invitación',
-    identifierLabel: 'Teléfono o email',
+    identifierLabel: 'Correo electrónico',
     nameLabel: 'Nombre completo (opcional)',
     namePlaceholder: 'García Carlos',
     orgHint: 'Organización: {{org}}',
