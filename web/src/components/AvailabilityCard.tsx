@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Card } from "@/components/ui/Card";
-import type { AvailabilityDirection, AvailabilitySaved, AvailabilityState, AvailabilityStatus } from "@/types/availability";
+import { displayDay, injuryDraft, injuryFields, maskDay, parseDay, parseInjuryDates } from "@/lib/availabilityDates";
+import { findInjuryCodes } from "@/lib/injuryCodes";
+import type { AvailabilityDirection, AvailabilityNotes, AvailabilitySaved, AvailabilityState, AvailabilityStatus, InjuryCode } from "@/types/availability";
 
 import styles from "./AvailabilityCard.module.css";
 
@@ -16,7 +18,28 @@ const statusHints: Record<AvailabilityStatus, string> = {
   unavailable: "Без участия в нагрузке",
 };
 const marks: Record<AvailabilityStatus, string> = { full: "✓", modified: "!", unavailable: "−" };
-type AvailabilityDraft = { status: AvailabilityStatus; day: string; comment: string; note: string };
+const dateLabels = {
+  injury_date: "Дата травмы",
+  expected_return_date: "Предварительная дата возобновления тренировок",
+  surgery_date: "Возможная дата операции",
+};
+type AvailabilityDraft = ReturnType<typeof injuryDraft> & {
+  status: AvailabilityStatus; day: string; comment: string; note: string;
+};
+
+const iconPaths = {
+  calendar: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2",
+  edit: "M15 5l4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15z",
+  medical: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+  staff: "M12 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v1",
+};
+
+function ProtocolIcon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d={iconPaths[name]} />
+  </svg>;
+}
 
 function restrictionSource(state: AvailabilityState): string | null {
   const medical = state.medical?.status === "modified" || state.medical?.status === "unavailable";
@@ -80,6 +103,26 @@ export function AvailabilityCard({ athleteId }: { athleteId: string }) {
         <div className={styles.statusSummary}>
           <StatusBadge status={state.status} />
           {state.status !== "full" && restrictionSource(state) && <p className={styles.hint}>{restrictionSource(state)}</p>}
+          {(["medical", "coaching"] as const).map(direction => {
+            const current = state[direction];
+            if (!current || current.status === "full") return null;
+            const change = state.can_view_details ? current.change : null;
+            const comment = change?.comment?.trim();
+            const author = change?.actor_name;
+            return <div key={direction} className={`${styles.restriction} ${styles.tone}`} data-tone={current.status}>
+              <p className={styles.hint}>
+                <strong>{directions[direction]}</strong>
+                {author && author !== "—" ? ` · ${author}` : ""} · с {displayDay(current.effective_from)}
+              </p>
+              {comment && <p className={styles.reason}>{comment}</p>}
+            </div>;
+          })}
+          {state.can_view_details && injuryFields.map(field => {
+            const value = state.medical?.change?.[field];
+            return value ? <p key={field} className={styles.hint}>
+              {dateLabels[field]} · <time dateTime={value}>{displayDay(value)}</time>
+            </p> : null;
+          })}
         </div>
         {state.editable_directions.length > 0 && <button
           type="button"
@@ -102,10 +145,50 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
   const [version, setVersion] = useState(state.version);
   const [conflict, setConflict] = useState(false);
   const [drafts, setDrafts] = useState<Record<AvailabilityDirection, AvailabilityDraft>>(() => ({
-    medical: { status: state.medical?.status ?? "full", day: state.today, comment: "", note: "" },
-    coaching: { status: state.coaching?.status ?? "full", day: state.today, comment: "", note: "" },
+    medical: { status: state.medical?.status ?? "full", day: displayDay(state.today), comment: "", note: "", ...injuryDraft(state.medical?.change) },
+    coaching: { status: state.coaching?.status ?? "full", day: displayDay(state.today), comment: "", note: "", ...injuryDraft() },
   }));
   const { status, day, comment, note } = drafts[direction];
+  const showDiagnosis = direction === "medical" && state.can_write_diagnosis;
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(8);
+  const [diagnosis, setDiagnosis] = useState<InjuryCode | null>(null);
+  const [editingCode, setEditingCode] = useState(false);
+  function selectDiagnosis(item: InjuryCode | null) {
+    setDiagnosis(item);
+    setEditingCode(false);
+    setQuery("");
+    setLimit(8);
+    setError("");
+  }
+  const [catalog, setCatalog] = useState<InjuryCode[] | null>(null);
+  const [codesError, setCodesError] = useState(false);
+  const [current, setCurrent] = useState<AvailabilityNotes["current"]>(null);
+  const changeId = state.medical?.change?.id;
+  const previous = current && current.change_id === changeId ? current.icd10 : null;
+  const searching = showDiagnosis && query.trim().length >= 2;
+  const matches = findInjuryCodes(catalog ?? [], query);
+  useEffect(() => {
+    if (!searching || catalog || codesError) return;
+    let active = true;
+    request<InjuryCode[]>(url + "?part=codes").then(
+      result => { if (active) setCatalog(result); },
+      () => { if (active) setCodesError(true); },
+    );
+    return () => { active = false; };
+  }, [searching, catalog, codesError, url]);
+  useEffect(() => {
+    if (!showDiagnosis || !changeId) return;
+    let active = true;
+    request<AvailabilityNotes>(url + "?part=notes").then(
+      result => { if (active) setCurrent(result.current); },
+      () => { if (active) setCurrent(null); },
+    );
+    return () => { active = false; };
+  }, [showDiagnosis, changeId, url]);
+  const showDates = direction === "medical" && status !== "full";
+  const date = parseDay(day);
+  const lastChange = state[direction]?.change;
   const updateDraft = (patch: Partial<AvailabilityDraft>) => setDrafts(previous => ({ ...previous, [direction]: { ...previous[direction], ...patch } }));
   const otherDirection = direction === "medical" ? "coaching" : "medical";
   const otherRestricted = state[otherDirection]?.status === "modified" || state[otherDirection]?.status === "unavailable";
@@ -116,8 +199,32 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending || conflict || !comment.trim() || !state.editable_directions.includes(direction)) return;
-    setError(""); setNotice(""); setPending(true);
-    const payload = { athlete_id: state.athlete_id, direction, date: day, status, comment: comment.trim(), expected_version: version, ...(direction === "medical" ? { medical_note: note.trim() } : {}) };
+    setError(""); setNotice("");
+    if (showDiagnosis && query.trim()) {
+      setError("Выберите диагноз из списка или очистите поиск");
+      return;
+    }
+    if (!date || date > state.today) {
+      setError(`Введите дату в формате ДД.ММ.ГГГГ не позднее ${displayDay(state.today)}`);
+      return;
+    }
+    if (status === "full" && state.start_date && date < state.start_date) {
+      setError(`Укажите дату изменения статуса с ${displayDay(state.start_date)} по ${displayDay(state.today)} в формате ДД.ММ.ГГГГ`);
+      return;
+    }
+    const parsed = showDates ? parseInjuryDates(drafts[direction], state.today) : null;
+    if (parsed?.error) {
+      const field = dateLabels[parsed.field];
+      setError({
+        invalidDay: `Проверьте поле «${field}». Введите дату в формате ДД.ММ.ГГГГ`,
+        futureInjury: "Дата травмы не может быть в будущем",
+        beforeInjury: `Проверьте поле «${field}». Дата не может быть раньше травмы`,
+      }[parsed.error]);
+      return;
+    }
+    setPending(true);
+    const payload = { athlete_id: state.athlete_id, direction, date, status, comment: comment.trim(),
+      expected_version: version, ...parsed?.dates, ...(showDiagnosis ? { medical_note: note.trim(), icd10_code: diagnosis?.code } : {}) };
     const signature = JSON.stringify(payload);
     if (retry.current.signature !== signature) retry.current = { signature, id: crypto.randomUUID() };
     try { onSaved(await request<AvailabilitySaved>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, request_id: retry.current.id }) })); }
@@ -165,20 +272,77 @@ function AvailabilityForm({ state, direction, onDirectionChange, url, onCancel, 
       {status === "full" && otherRestricted && <p role="status" className={styles.notice}>
         Ограничение {otherDirection === "medical" ? "медштаба" : "тренера"} останется: это действие его не снимает.
       </p>}
-      <label className={styles.dateField}>
-        <span className={styles.label}>С какой даты</span>
-        <input className={styles.input} type="date" value={day} min={state.start_date ?? undefined} max={state.today} onChange={e => updateDraft({ day: e.target.value })} required disabled={pending} />
+      <div>
+        <h4 className={styles.sectionTitle}><ProtocolIcon name="calendar" />Сроки</h4>
+        <div className={styles.dates}>
+          <label>
+            <span className={styles.label}>{status === "full" ? "Дата изменения статуса" : "Начало ограничения"} <span className={styles.required}>*</span></span>
+            <input className={styles.input} inputMode="numeric" placeholder="ДД.ММ.ГГГГ" maxLength={10}
+              value={day} onFocus={e => e.target.select()} onChange={e => updateDraft({ day: maskDay(e.target.value) })} required disabled={pending} />
+            <ProtocolIcon name="calendar" />
+          </label>
+          {showDates && injuryFields.map(field => <label key={field}>
+            <span className={styles.label}>{field === "expected_return_date" ? "План возврата" : dateLabels[field]}</span>
+            <input className={styles.input} inputMode="numeric" placeholder="ДД.ММ.ГГГГ" maxLength={10}
+              value={drafts[direction][field]} onFocus={e => e.target.select()}
+              onChange={e => updateDraft({ [field]: maskDay(e.target.value) })} disabled={pending} />
+            <ProtocolIcon name="calendar" />
+          </label>)}
+        </div>
+        {showDates && <p className={`${styles.hint} ${styles.fieldHint}`}>
+          Даты можно уточнить позже. Прогноз не снимает ограничение автоматически.
+        </p>}
+        {status !== "full" && date && state.start_date && date < state.start_date && <p className={styles.hint}>
+          В статистике команды ограничение учитывается с {displayDay(state.start_date)}.
+        </p>}
+        {date && lastChange && date < lastChange.date && <p className={styles.notice}>
+          Запись попадёт в историю. Более позднее решение от {displayDay(lastChange.date)} останется в силе.
+        </p>}
+      </div>
+      {showDiagnosis && <>
+        <fieldset className={styles.fieldset} disabled={pending}>
+          <legend><span className={styles.sectionTitle}><ProtocolIcon name="medical" />Диагноз по МКБ-10</span></legend>
+          {diagnosis && !editingCode ? <button type="button" className={styles.chosenCode}
+            aria-label={`Изменить диагноз, ${diagnosis.code}, ${diagnosis.title}`} onClick={() => setEditingCode(true)}>
+            <strong>{diagnosis.code}</strong><span>{diagnosis.title}</span><ProtocolIcon name="edit" />
+          </button> : <>
+            <input type="search" className={styles.input} autoComplete="off" maxLength={100} autoFocus={editingCode}
+              aria-label="Поиск по МКБ-10" placeholder="Код, название или ПКС"
+              value={query} onChange={event => { setQuery(event.target.value); setLimit(8); setError(""); }} />
+            {editingCode && <div className={styles.codeActions}>
+              <button type="button" onClick={() => selectDiagnosis(diagnosis)}>Отменить замену</button>
+              <button type="button" onClick={() => selectDiagnosis(null)}>Убрать код</button>
+            </div>}
+            {!query.trim() && !editingCode && previous && <button type="button" className={styles.codeResult}
+              onClick={() => selectDiagnosis(previous)}>Использовать текущий код <strong>{previous.code}</strong> · {previous.title}</button>}
+            {searching && <div className={styles.codeList} aria-live="polite">
+              {codesError ? <button type="button" className={styles.secondary} onClick={() => setCodesError(false)}>
+                Не удалось загрузить справочник. Повторить
+              </button> : !catalog ? <p className={styles.hint}>Загрузка…</p>
+                : !matches.length ? <p className={styles.hint}>Код не найден. Проверьте запрос.</p>
+                : <>
+                  {matches.slice(0, limit).map(item => <button key={item.code} className={styles.codeResult} type="button"
+                    onClick={() => selectDiagnosis(item)}>
+                    <strong>{item.code}</strong> · {item.title}
+                  </button>)}
+                  {matches.length > limit && <button type="button" className={styles.secondary}
+                    onClick={() => setLimit(limit + 8)}>Показать ещё</button>}
+                </>}
+            </div>}
+          </>}
+        </fieldset>
+        <label className={styles.note}>
+          <span className={styles.label}>Медицинское пояснение</span>
+          <textarea className={styles.input} value={note} onChange={e => updateDraft({ note: e.target.value })}
+            placeholder="Например, какая связка повреждена и с какой стороны" maxLength={2000} rows={2} disabled={pending} />
+        </label>
+      </>}
+      <label className={styles.note}>
+        <span className={styles.label}>Причина изменения статуса <span className={styles.required}>*</span></span>
+        <textarea className={styles.input} value={comment} onChange={e => updateDraft({ comment: e.target.value })}
+          placeholder="Что изменилось и какие ограничения нужно учитывать?" required maxLength={1000} rows={2} disabled={pending} />
       </label>
-      <label>
-        <span className={styles.label}>Причина изменения <span className={styles.required}>*</span></span>
-        <textarea className={styles.input} value={comment} onChange={e => updateDraft({ comment: e.target.value })} placeholder="Что изменилось и какие ограничения нужно учитывать?" required maxLength={1000} rows={3} disabled={pending} />
-        <span className={`${styles.hint} ${styles.fieldHint}`}>Комментарий увидят спортсмен и штаб команды.</span>
-      </label>
-      {direction === "medical" && <label>
-        <span className={styles.label}>Диагноз / медицинское пояснение<span className={styles.optional}>Необязательно</span></span>
-        <textarea className={styles.input} value={note} onChange={e => updateDraft({ note: e.target.value })} placeholder="Диагноз и медицинские рекомендации" maxLength={2000} rows={3} disabled={pending} />
-        <span className={`${styles.hint} ${styles.fieldHint}`}>Видно спортсмену и штабу команды.</span>
-      </label>}
+      <p className={styles.audience}><ProtocolIcon name="staff" />Данные видны спортсмену и штабу команды</p>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {conflict && <button type="button" className={styles.secondary} disabled={pending} onClick={() => void refreshState()}>Обновить текущий статус (текст сохранится)</button>}

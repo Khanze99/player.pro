@@ -15,6 +15,7 @@ from app.schemas.availability import (
     AvailabilitySetIn,
     AvailabilityStateOut,
     AvailabilitySummaryOut,
+    InjuryCodeOut,
 )
 from app.services import availability_service
 
@@ -25,6 +26,11 @@ router = APIRouter(prefix="/availability", tags=["availability"])
 async def set_status(data: AvailabilitySetIn, user: CurrentUser, db: DbSession):
     await authz.availability_roles(db, user, data.athlete_id)
     raise AvailabilityError("retired", "Используйте POST /availability/changes с направлением и комментарием")
+
+
+@router.get("/injury-codes", response_model=list[InjuryCodeOut])
+async def injury_codes(user: CurrentUser, db: DbSession):
+    return await availability_service.injury_codes(db)
 
 
 @router.post("/changes", response_model=AvailabilitySavedOut, status_code=201)

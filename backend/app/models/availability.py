@@ -33,6 +33,13 @@ class AvailabilityBaseline(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class InjuryCode(Base):
+    __tablename__ = "icd10_injury_codes"
+
+    code: Mapped[str] = mapped_column(String(6), primary_key=True)
+    title: Mapped[str] = mapped_column(String(255))
+
+
 class AvailabilityChange(Base):
     __tablename__ = "availability_changes"
     __table_args__ = (
@@ -47,6 +54,10 @@ class AvailabilityChange(Base):
             "medical_note IS NULL OR (direction = 'medical' AND length(medical_note) <= 2000)",
             name="chk_availability_medical_note",
         ),
+        CheckConstraint(
+            "icd10_code IS NULL OR (direction = 'medical' AND actor_role = 'medic')",
+            name="chk_availability_icd10",
+        ),
         Index("ix_availability_direction_date", "athlete_id", "direction", "date", "version"),
     )
 
@@ -60,6 +71,7 @@ class AvailabilityChange(Base):
     actor_role: Mapped[str] = mapped_column(String(16))
     comment: Mapped[str | None] = mapped_column(String(1000))
     medical_note: Mapped[str | None] = mapped_column(String(2000))
+    icd10_code: Mapped[str | None] = mapped_column(ForeignKey("icd10_injury_codes.code"))
     injury_date: Mapped[date_type | None]
     expected_return_date: Mapped[date_type | None]
     surgery_date: Mapped[date_type | None]

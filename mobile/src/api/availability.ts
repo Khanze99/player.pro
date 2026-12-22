@@ -1,11 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, post } from './client';
-import type { AvailabilityNotes, AvailabilityPage, AvailabilityPayload, AvailabilitySaved, AvailabilityState } from './availability-types';
+import type { AvailabilityNotes, AvailabilityPage, AvailabilityPayload, AvailabilitySaved, AvailabilityState, InjuryCode } from './availability-types';
+
+export function useInjuryCodes(enabled: boolean) {
+  return useQuery({
+    queryKey: ['icd10-injuries'], enabled, staleTime: Infinity, retry: false,
+    queryFn: () => api<InjuryCode[]>('/availability/injury-codes'),
+  });
+}
 
 export function useAvailabilityState(athleteId: string) {
   return useQuery({
     queryKey: ['availability-state', athleteId],
+    // Другой сотрудник мог изменить ограничение с последнего открытия отчёта.
+    refetchOnMount: 'always',
     queryFn: () => api<AvailabilityState>(`/availability/athletes/${athleteId}/state`),
     retry: false,
   });

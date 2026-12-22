@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import authz
 from app.core.availability import DIRECTIONS, AvailabilityError, Direction
-from app.models.availability import AvailabilityBaseline, AvailabilityChange
+from app.models.availability import AvailabilityBaseline, AvailabilityChange, InjuryCode
 from app.models.enums import COACH_ROLES, MEDICAL_ROLES, AvailabilityStatus, PolicyConsentKind, TeamRole
 from app.models.organization import Organization
 from app.models.user import User
@@ -25,6 +25,7 @@ from app.schemas.availability import (
     AvailabilitySavedOut,
     AvailabilityStateOut,
     AvailabilitySummaryOut,
+    InjuryCodeOut,
 )
 from app.services import audit_service, notifications_service, policy_consent_service
 from app.services.availability_timeline import Timeline, load_timelines
@@ -148,6 +149,7 @@ async def get_state(db: AsyncSession, viewer: User, athlete_id: uuid.UUID) -> Av
         version=timeline.baseline.version if timeline.baseline else 0,
         editable_directions=_editable(roles) if consent and timeline.baseline else [],
         can_view_details=details,
+        can_write_diagnosis=consent and timeline.baseline is not None and authz.can_write_diagnosis(roles),
         summary=timeline.summary(today),
     )
 
@@ -200,6 +202,12 @@ async def change_history(
     )
 
 
+async def injury_codes(db: AsyncSession) -> list[InjuryCodeOut]:
+    """Общий справочник без данных спортсмена. Поиск выполняется на устройстве."""
+    rows = await db.scalars(select(InjuryCode).order_by(InjuryCode.code))
+    return [InjuryCodeOut.model_validate(row) for row in rows]
+
+
 async def medical_notes(
     db: AsyncSession,
     viewer: User,
@@ -213,7 +221,7 @@ async def medical_notes(
     end = date_to or await local_today(db, athlete_id)
     filters = (
         *_history_filter(athlete, date_from or end - timedelta(days=89), end),
-        AvailabilityChange.medical_note.is_not(None),
+        AvailabilityChange.medical_note.is_not(None) | AvailabilityChange.icd10_code.is_not(None),
     )
     total = await db.scalar(select(func.count()).select_from(AvailabilityChange).where(*filters))
     rows = await db.scalars(
@@ -225,15 +233,26 @@ async def medical_notes(
     )
     timeline = (await load_timelines(db, [athlete_id]))[athlete_id]
     current = timeline.directions(await local_today(db, athlete_id))["medical"]
-    return AvailabilityMedicalNotePage(
-        current=AvailabilityMedicalNoteOut(
-            change_id=current.id, date=current.date, medical_note=current.medical_note
+    items = list(rows)
+    codes = {row.icd10_code for row in items if row.icd10_code}
+    if current and current.icd10_code:
+        codes.add(current.icd10_code)
+    catalog = {}
+    if codes:
+        entries = await db.scalars(select(InjuryCode).where(InjuryCode.code.in_(codes)))
+        catalog = {entry.code: InjuryCodeOut.model_validate(entry) for entry in entries}
+
+    def note(row: AvailabilityChange) -> AvailabilityMedicalNoteOut:
+        return AvailabilityMedicalNoteOut(
+            change_id=row.id,
+            date=row.date,
+            medical_note=row.medical_note or "",
+            icd10=catalog[row.icd10_code] if row.icd10_code else None,
         )
-        if current and current.medical_note
-        else None,
-        items=[
-            AvailabilityMedicalNoteOut(change_id=r.id, date=r.date, medical_note=r.medical_note) for r in rows
-        ],
+
+    return AvailabilityMedicalNotePage(
+        current=note(current) if current and (current.medical_note or current.icd10_code) else None,
+        items=[note(row) for row in items],
         total=total,
         page=page,
         size=size,
@@ -272,6 +291,7 @@ def _assert_replay(change: AvailabilityChange, actor: User, data: AvailabilityCh
         and change.status == data.status
         and change.comment == data.comment
         and change.medical_note == (data.medical_note or None)
+        and change.icd10_code == data.icd10_code
         and change.injury_date == data.injury_date
         and change.expected_return_date == data.expected_return_date
         and change.surgery_date == data.surgery_date
@@ -330,6 +350,7 @@ async def save_change(db: AsyncSession, actor: User, data: AvailabilityChangeIn)
         value is not None
         for value in (
             data.medical_note,
+            data.icd10_code,
             data.injury_date,
             data.expected_return_date,
             data.surgery_date,
@@ -337,7 +358,11 @@ async def save_change(db: AsyncSession, actor: User, data: AvailabilityChangeIn)
     )
     if data.direction not in _editable(roles) or (medical_details and data.direction != "medical"):
         raise AvailabilityError("forbidden", "Нельзя менять чужое направление доступности")
+    if (data.icd10_code or data.medical_note) and not authz.can_write_diagnosis(roles):
+        raise AvailabilityError("forbidden", "Диагноз может внести только врач команды")
     await _require_details(db, actor, data.athlete_id)
+    if data.icd10_code and await db.get(InjuryCode, data.icd10_code) is None:
+        raise AvailabilityError("invalid", "Выберите код из справочника травм МКБ-10")
     # Serialize the global idempotency key even when two requests target different athletes.
     await db.execute(
         select(func.pg_advisory_xact_lock(int.from_bytes(data.request_id.bytes[:8], signed=True)))

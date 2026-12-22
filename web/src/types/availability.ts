@@ -32,6 +32,7 @@ export interface AvailabilityState {
   version: number;
   editable_directions: AvailabilityDirection[];
   can_view_details: boolean;
+  can_write_diagnosis: boolean;
   summary: {
     availability_percent: number | null;
     tracked_days: number;
@@ -47,6 +48,7 @@ export interface AvailabilityPayload extends InjuryDates {
   status: AvailabilityStatus;
   comment: string;
   medical_note?: string;
+  icd10_code?: string;
   expected_version: number;
   request_id: string;
 }
@@ -56,9 +58,19 @@ export interface AvailabilityPage {
   page: number;
   size: number;
 }
+export interface InjuryCode {
+  code: string;
+  title: string;
+}
+export interface MedicalNote {
+  change_id: string;
+  date: string;
+  medical_note: string;
+  icd10: InjuryCode | null;
+}
 export interface AvailabilityNotes {
-  current: { change_id: string; date: string; medical_note: string } | null;
-  items: { change_id: string; date: string; medical_note: string }[];
+  current: MedicalNote | null;
+  items: MedicalNote[];
   total: number;
   page: number;
   size: number;

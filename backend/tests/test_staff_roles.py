@@ -46,6 +46,11 @@ async def test_staff_access_and_audit(client, db, role, direction):
     assert response.json()["state"]["editable_directions"] == [direction]
     assert response.json()["change"]["actor_role"] == role
 
+    assert response.json()["state"]["can_write_diagnosis"] is False
+    for diagnosis in ({"icd10_code": "S83.5"}, {"medical_note": "Diagnosis"}):
+        response = await submit(client, org, role, direction, "modified", **diagnosis)
+        assert response.status_code == 403
+
     exams = f"/api/v1/medical-exams/athletes/{athlete_id}"
     payload = {"kind": "umo", "passed_date": str(date.today()), "valid_until": str(date.today())}
     response = await client.post(exams, json=payload, headers=headers)

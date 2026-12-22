@@ -16,6 +16,7 @@ export async function GET(request: Request, context: Context) {
   if (!Number.isSafeInteger(page) || page < 1) return NextResponse.json({ detail: "Неверная страница" }, { status: 422, headers });
   try {
     const part = url.searchParams.get("part");
+    if (part === "codes") return NextResponse.json(await api.injuryCodes(token), { headers });
     const result = part === "history"
       ? await api.availabilityHistory(athleteId, token, page)
       : part === "notes"

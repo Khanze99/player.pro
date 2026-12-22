@@ -8,7 +8,7 @@
 import type { ScheduleMonth, ScheduleDay } from "@/types/appointments";
 import { API_URL } from "@/lib/env";
 import type { WellnessHistory } from "@/types/wellness-history";
-import type { AvailabilityNotes, AvailabilityPage, AvailabilityPayload, AvailabilitySaved, AvailabilityState } from "@/types/availability";
+import type { AvailabilityNotes, AvailabilityPage, AvailabilityPayload, AvailabilitySaved, AvailabilityState, InjuryCode } from "@/types/availability";
 import type {
   AthleteProfile,
   Branding,
@@ -195,6 +195,7 @@ export const api = {
   athleteWeightGoal: (athleteId: string, token: string) =>
     request<WeightGoal | null>(`/users/athletes/${athleteId}/weight-goal`, token),
 
+  injuryCodes: (token: string) => request<InjuryCode[]>("/availability/injury-codes", token),
   availabilityState: (id: string, token: string) =>
     request<AvailabilityState>(`/availability/athletes/${id}/state`, token),
   availabilityHistory: (id: string, token: string, page = 1) =>

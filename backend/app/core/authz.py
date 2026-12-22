@@ -448,6 +448,11 @@ async def ensure_can_manage_medical_exams(db: AsyncSession, viewer: User, athlet
         raise _forbidden()
 
 
+def can_write_diagnosis(roles: set[TeamRole]) -> bool:
+    """Диагноз в доступности вносит врач общей команды."""
+    return TeamRole.medic in roles
+
+
 async def availability_roles(db: AsyncSession, viewer: User, athlete_id: uuid.UUID) -> set[TeamRole]:
     """Explicit tenant and athlete-membership checks; never pick an arbitrary shared role."""
     athlete = await db.get(User, athlete_id)

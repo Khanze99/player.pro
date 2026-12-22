@@ -1,6 +1,6 @@
 from app.models.appointments import Appointment, AppointmentRequest, AppointmentSlot, AppointmentSlotTeam
 from app.models.audit import AuditLog
-from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord
+from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord, InjuryCode
 from app.models.branding import OrganizationBranding
 from app.models.consent import DataConsent
 from app.models.cycle import CycleLog, CycleSettings
@@ -67,6 +67,7 @@ __all__ = [
     "AvailabilityRecord",
     "AvailabilityBaseline",
     "AvailabilityChange",
+    "InjuryCode",
     "AttendanceStatus",
     "AvailabilityStatus",
     "DataConsent",

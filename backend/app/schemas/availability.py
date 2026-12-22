@@ -52,6 +52,15 @@ class AvailabilityChangeIn(RestrictionDates):
     status: AvailabilityStatus
     comment: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     medical_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    icd10_code: (
+        Annotated[
+            str,
+            StringConstraints(
+                strip_whitespace=True, to_upper=True, pattern=r"^[SsTt][0-9]{2}(\.[0-9]{1,2})?$"
+            ),
+        ]
+        | None
+    ) = None
     expected_version: int = Field(ge=0)
     request_id: uuid.UUID
 
@@ -101,6 +110,7 @@ class AvailabilityStateOut(BaseModel):
     version: int
     editable_directions: list[Direction]
     can_view_details: bool
+    can_write_diagnosis: bool
     summary: AvailabilitySummaryOut
 
 
@@ -111,10 +121,18 @@ class AvailabilityChangePage(BaseModel):
     size: int
 
 
+class InjuryCodeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    title: str
+
+
 class AvailabilityMedicalNoteOut(BaseModel):
     change_id: uuid.UUID
     date: date_type
     medical_note: str
+    icd10: InjuryCodeOut | None = None
 
 
 class AvailabilityMedicalNotePage(BaseModel):

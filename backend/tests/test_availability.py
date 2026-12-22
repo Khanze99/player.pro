@@ -454,3 +454,58 @@ async def test_restriction_can_predate_tracking_without_overwriting_later_decisi
     assert (await submit(client, org, role, direction, "full")).status_code == 201
     backfill = await submit(client, org, role, direction, "unavailable", date=earlier)
     assert backfill.json()["state"]["status"] == "full"
+
+
+async def test_icd10_catalog_and_protected_diagnosis(client, db):
+    import csv
+    from pathlib import Path
+
+    from sqlalchemy import insert
+
+    from app.models.availability import InjuryCode
+    from tests.test_authz import build_org
+
+    org = await build_org(client)
+    path = Path(__file__).parents[1] / "alembic/data/icd10_injuries_2_27.csv"
+    with path.open(encoding="utf-8", newline="") as source:
+        await db.execute(insert(InjuryCode), list(csv.DictReader(source)))
+    await db.commit()
+    url = "/api/v1/availability/injury-codes"
+    assert (await client.get(url)).status_code in (401, 403)
+    catalog = (await client.get(url, headers=org["medic"]["headers"])).json()
+    assert len(catalog) == 1742
+    knee = next(row for row in catalog if row["code"] == "S83.5")
+    assert "крестообразной связки" in knee["title"]
+    for invalid in ("S3.85", "S83.99", "S83.5<script>"):
+        result = await submit(client, org, "medic", "medical", "modified", icd10_code=invalid)
+        assert result.status_code == 422
+        assert invalid not in result.text
+    result = await submit(client, org, "coach", "coaching", "modified", icd10_code="S83.5")
+    assert result.status_code == 403
+    args = (client, org, "medic", "medical", "modified")
+    options = dict(request_id=str(uuid.uuid4()), medical_note="ПКС справа")
+    saved = await submit(*args, icd10_code=" s83.5 ", **options)
+    assert saved.status_code == 201, saved.text
+    assert saved.json()["state"]["can_write_diagnosis"] is True
+    assert "S83.5" not in saved.text and "ПКС" not in saved.text
+    replay = await submit(*args, icd10_code="S83.5", **options)
+    assert replay.json()["change"]["id"] == saved.json()["change"]["id"]
+    assert (await submit(*args, icd10_code="S83.2", **options)).status_code == 409
+    base = f"/api/v1/availability/athletes/{org['athlete1']['user_id']}"
+    for part in ("changes", "state"):
+        response = await client.get(f"{base}/{part}", headers=org["coach"]["headers"])
+        assert "S83.5" not in response.text and "ПКС" not in response.text
+    assert response.json()["can_write_diagnosis"] is False
+    notes = f"{base}/medical-notes"
+    for role in ("medic", "coach", "athlete1"):
+        page = (await client.get(notes, headers=org[role]["headers"])).json()
+        assert page["current"] == page["items"][0]
+        assert page["current"]["icd10"] == knee
+        assert page["current"]["medical_note"] == "ПКС справа"
+    assert (await submit(*args, icd10_code="S82.01")).status_code == 201
+    page = (await client.get(notes, headers=org["medic"]["headers"])).json()
+    assert page["current"]["icd10"]["code"] == "S82.01"
+    assert page["items"][1]["icd10"] == knee
+    assert (await submit(client, org, "medic", "medical", "full")).status_code == 201
+    page = (await client.get(notes, headers=org["medic"]["headers"])).json()
+    assert page["current"] is None and page["total"] == 2
