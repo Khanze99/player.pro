@@ -103,3 +103,15 @@ test('leaving the page stops the microphone and dismisses the recorder', async (
   expect(track.stop).toHaveBeenCalledTimes(1);
   expect(interrupted).toHaveBeenCalledTimes(1);
 });
+
+test('switching tabs stops web capture even without a pagehide event', async () => {
+  await capture.startCapture();
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  try {
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(track.stop).toHaveBeenCalledTimes(1);
+    expect(interrupted).toHaveBeenCalledTimes(1);
+  } finally {
+    hidden.mockRestore();
+  }
+});

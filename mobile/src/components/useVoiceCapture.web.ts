@@ -15,8 +15,13 @@ export function useVoiceCapture(buffer: RefObject<VoiceBuffer | null>, onInterru
       stopCapture();
       onInterrupted();
     };
+    const visibilityChanged = () => {
+      if (document.hidden) hide();
+    };
+    document.addEventListener('visibilitychange', visibilityChanged);
     window.addEventListener('pagehide', hide);
     return () => {
+      document.removeEventListener('visibilitychange', visibilityChanged);
       window.removeEventListener('pagehide', hide);
       stopCapture();
     };

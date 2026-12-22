@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { api, ApiError, API_URL } from '@/api/client';
 import { useTheme } from '@/theme';
@@ -124,15 +124,11 @@ function Recorder({ form, onApply, close }: Props & { close: () => void }) {
   }, [stopCapture, t]);
   useEffect(() => {
     active.current = true;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') close();
-    });
     return () => {
       active.current = false;
-      sub.remove();
       buffer.current = null;
     };
-  }, [close]);
+  }, []);
   useEffect(() => {
     if (stage !== 'recording') return;
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
