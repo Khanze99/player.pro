@@ -13,6 +13,9 @@ class Settings(BaseSettings):
 
     app_name: str = "PlayerPro API"
     debug: bool = True
+    metrics_host: str = "127.0.0.1"
+    metrics_port: int | None = Field(default=None, ge=1024, le=65535)
+    otel_logs_endpoint: str = ""
 
     database_url: str = "postgresql+asyncpg://playerpro:playerpro@localhost:5433/playerpro"
     redis_url: str = "redis://localhost:6379/0"

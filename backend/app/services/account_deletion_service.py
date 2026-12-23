@@ -56,7 +56,7 @@ from app.models.user import AthleteProfile, RefreshToken, User
 from app.models.weight_goal import WeightGoal
 from app.models.wellness import WellnessEntry
 from app.models.workout import Workout, WorkoutSession
-from app.services import appointments_service, audit_service, avatar_service
+from app.services import appointments_service, audit_service, avatar_service, telemetry_service
 from app.services.auth_service import normalize_identifier
 
 logger = logging.getLogger(__name__)
@@ -254,6 +254,7 @@ async def delete_account(db: AsyncSession, user: User) -> None:
     audit_service.log(db, user_id, "user.delete", "user", user_id)
     await db.commit()
 
+    await telemetry_service.forget_account(user_id)
     _unlink_avatars(user_id)
     # Только id: ФИО, телефон и email удалённого в логи не пишем.
     logger.info("account deleted: user_id=%s", user_id)

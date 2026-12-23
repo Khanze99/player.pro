@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,7 +34,7 @@ async def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
-async def require_consented(user: CurrentUser, db: DbSession) -> User:
+async def require_consented(request: Request, user: CurrentUser, db: DbSession) -> User:
     """Юридический гейт онбординга (152-ФЗ ст. 9/10, docs/plan-onboarding-consent.md).
 
     Отдельно от `get_current_user`: тот отвечает только за валидный токен и
@@ -45,6 +45,8 @@ async def require_consented(user: CurrentUser, db: DbSession) -> User:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Требуется согласие на обработку персональных данных",
         )
+    if not (user.email or "").lower().endswith("@demo.playerpro.local"):
+        request.state.activity_actor_id = user.id
     return user
 
 

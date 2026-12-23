@@ -11,6 +11,7 @@ from app.api.v1.router import router
 from app.config import settings
 from app.core.availability import AvailabilityError
 from app.core.errors import availability_exception_handler, validation_exception_handler
+from app.services.telemetry_service import ApiMetrics, lifespan
 
 logging.basicConfig(
     level=logging.DEBUG if settings.debug else logging.INFO,
@@ -22,7 +23,9 @@ logger = logging.getLogger(__name__)
 # Пересчёт DailyMetric вынесен в Celery (worker + beat, docs/plan-celery-recalc.md):
 # ночной прогон ставит Beat, live-пересчёт при сабмите wellness/RPE ставится в очередь
 # после коммита. Внутри процесса API его больше нет.
-app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs")
+app = FastAPI(title=settings.app_name, version="0.1.0", docs_url="/docs", lifespan=lifespan)
+if settings.metrics_port:
+    app.add_middleware(ApiMetrics)
 
 app.add_middleware(
     CORSMiddleware,

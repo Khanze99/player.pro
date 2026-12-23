@@ -1,3 +1,4 @@
+import { ClientTelemetry } from "@/components/ClientTelemetry";
 import { Navbar } from "@/components/Navbar";
 import { Sidebar } from "@/components/Sidebar";
 import { api } from "@/lib/api";
@@ -14,6 +15,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-screen flex flex-col">
+      <ClientTelemetry />
       <Navbar name={user.name} role={user.role} orgName={branding.org_name} hasLogo={!!branding.logo_url} />
       <div className="flex flex-1 min-h-0">
         <Sidebar appointments={!!me?.org_id && me.teams.some((team) => team.team_role !== "athlete")} />

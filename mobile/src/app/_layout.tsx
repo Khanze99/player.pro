@@ -7,7 +7,7 @@ import {
 import { Unbounded_600SemiBold } from '@expo-google-fonts/unbounded';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { ErrorBoundary as ExpoErrorBoundary, type ErrorBoundaryProps, Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -18,6 +18,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { ThemeProvider, useTheme } from '@/theme';
 import '@/i18n';
 import { api, refreshAccessToken } from '@/api/client';
+import { signal, useClientErrors } from '@/api/telemetry';
 import { queryClient } from '@/api/queryClient';
 import type { Me } from '@/api/types';
 import { hydrateActiveTeam } from '@/auth/activeTeam';
@@ -29,10 +30,16 @@ void SplashScreen.preventAutoHideAsync();
 
 type OnboardingTarget = '/(auth)/consent' | '/(auth)/profile-setup' | '/(auth)/sex-select' | '/(auth)/pin-setup';
 
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  useEffect(() => { void signal('render_error'); }, [props.error]);
+  return <ExpoErrorBoundary {...props} />;
+}
+
 function AuthGate() {
   const status = session((s) => s.status);
   const router = useRouter();
   const segments = useSegments();
+  useClientErrors();
 
   useEffect(() => {
     void bootstrapSession();

@@ -15,6 +15,9 @@ import { ACCESS_MAX_AGE, COOKIE_ACCESS, COOKIE_DEVICE, COOKIE_REFRESH, SESSION_C
 import { API_URL, IS_PROD } from "@/lib/env";
 
 export async function proxy(request: NextRequest) {
+  // Телеметрия не должна обновлять или сбрасывать сессию. Токен проверит API.
+  if (request.nextUrl.pathname === "/api/telemetry") return NextResponse.next();
+
   const refresh = request.cookies.get(COOKIE_REFRESH)?.value;
   const device = request.cookies.get(COOKIE_DEVICE)?.value;
 

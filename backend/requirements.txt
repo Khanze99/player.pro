@@ -6,6 +6,7 @@ pydantic[email]==2.10.3
 pydantic-settings==2.6.1
 PyJWT==2.10.1
 redis==5.2.1
+prometheus-client==0.22.1
 celery[redis]==5.4.0
 # Celery 5.4 с extra redis требует redis-py <6. Сохраняем совместимый транспорт.
 kombu==5.6.2

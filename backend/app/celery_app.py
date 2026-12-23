@@ -10,6 +10,7 @@ from celery.schedules import crontab
 from celery.signals import worker_process_init, worker_process_shutdown
 
 from app.config import settings
+from app.core import task_metrics
 from app.tasks import runtime
 
 celery_app = Celery(
@@ -63,6 +64,9 @@ if settings.nightly_recalc_enabled:
         "schedule": crontab(hour=settings.nightly_recalc_hour_utc, minute=0),
     }
 celery_app.conf.beat_schedule = _beat_schedule
+
+if settings.metrics_port:
+    task_metrics.connect()
 
 
 @worker_process_init.connect

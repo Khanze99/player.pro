@@ -1,0 +1,39 @@
+# Overlay for docker-compose.stand.yml. No monitoring ports are published on the VM.
+services:
+  api:
+    volumes:
+      - /var/lib/playerpro-monitoring/runtime:/run/playerpro-metrics:ro
+    environment:
+      METRICS_HOST: "0.0.0.0"
+      METRICS_PORT: "9101"
+      OTEL_LOGS_ENDPOINT: http://collector:4318/v1/logs
+  worker:
+    environment:
+      METRICS_PORT: "9101"
+  beat:
+    environment:
+      METRICS_PORT: "9101"
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      MONIUM_API_KEY: ${MONIUM_API_KEY:?set MONIUM_API_KEY}
+      MONIUM_PROJECT: ${MONIUM_PROJECT:?set MONIUM_PROJECT}
+      MONIUM_CLUSTER: ${MONIUM_CLUSTER:-production}
+      GOMEMLIMIT: 90MiB
+      GOMAXPROCS: "1"
+    mem_limit: 160m
+    cpus: 0.30
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    volumes:
+      - ./monitoring/collector.yaml:/etc/otelcol/config.yaml:ro
+      - /proc:/hostfs/proc:ro
+      - /sys:/hostfs/sys:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

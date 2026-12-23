@@ -1,0 +1,88 @@
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: playerpro
+          scrape_interval: 30s
+          scrape_timeout: 5s
+          static_configs:
+            - targets: ["api:9101"]
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: "pp_.*_created|pp_request_seconds.*|pp_requests_total"
+              action: drop
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+  host_metrics:
+    root_path: /hostfs
+    collection_interval: 30s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      load: {}
+      disk:
+        include:
+          devices: ["^(vd|sd|nvme).*"]
+          match_type: regexp
+      network:
+        include:
+          interfaces: ["^(eth|en).*"]
+          match_type: regexp
+  http_check:
+    collection_interval: 60s
+    targets:
+      - endpoint: https://app.player-pro.ru/health
+        timeout: 5s
+      - endpoint: https://app.player-pro.ru/
+        timeout: 5s
+      - endpoint: https://admin.player-pro.ru/login
+        timeout: 5s
+      - endpoint: https://player-pro.ru/
+        timeout: 5s
+    metrics:
+      httpcheck.error:
+        enabled: false
+      httpcheck.tls.cert_remaining:
+        enabled: true
+
+processors:
+  memory_limiter:
+    check_interval: 2s
+    limit_mib: 115
+    spike_limit_mib: 25
+
+exporters:
+  otlp_grpc/monium:
+    endpoint: ingest.monium.yandex.cloud:443
+    headers:
+      Authorization: "Api-Key ${env:MONIUM_API_KEY}"
+      x-monium-project: "${env:MONIUM_PROJECT}"
+      x-monium-cluster: "${env:MONIUM_CLUSTER}"
+      x-monium-service: playerpro
+    sending_queue:
+      num_consumers: 1
+      queue_size: 10
+      batch:
+        flush_timeout: 5s
+        min_size: 1000
+        max_size: 2000
+    retry_on_failure:
+      max_elapsed_time: 90s
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus, host_metrics, http_check]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/monium]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/monium]

@@ -23,6 +23,7 @@ from app.api.v1 import (
     rpe,
     season_stats,
     teams,
+    telemetry,
     users,
     voice,
     wellness,
@@ -56,6 +57,7 @@ router.include_router(cycle.router, dependencies=[_consented])
 router.include_router(nutrition.router, dependencies=[_consented])
 router.include_router(organizations.router, dependencies=[_consented])
 router.include_router(teams.router, dependencies=[_consented])
+router.include_router(telemetry.router, dependencies=[_consented])
 router.include_router(wellness.router, dependencies=[_consented])
 router.include_router(voice.router, dependencies=[_consented])
 router.include_router(rpe.router, dependencies=[_consented])
