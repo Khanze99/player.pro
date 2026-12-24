@@ -9,8 +9,11 @@ from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from fastapi import HTTPException
+from sqlalchemy import and_, delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.config import settings
 from app.core import authz
@@ -18,6 +21,7 @@ from app.core import calculations as calc
 from app.core.birthdays import is_birthday_on
 from app.models.consent import DataConsent
 from app.models.cycle import CycleLog
+from app.models.daily_comment import DailyComment
 from app.models.enums import (
     AttendanceStatus,
     AvailabilityStatus,
@@ -39,6 +43,7 @@ from app.models.team import Team, TeamMembership
 from app.models.user import AthleteProfile, User, display_name
 from app.models.wellness import WellnessEntry
 from app.schemas.dashboard import (
+    DailyCommentOut,
     DashboardEventOut,
     InjuryHotspotOut,
     MetricGaugeOut,
@@ -51,7 +56,7 @@ from app.schemas.dashboard import (
     TeamSummaryOut,
     WellnessReportOut,
 )
-from app.services import availability_service, avatar_service
+from app.services import audit_service, availability_service, avatar_service
 
 LOAD_WINDOW_DAYS = 7
 INJURY_WINDOW_DAYS = 90
@@ -181,6 +186,7 @@ async def squad_status(
     if not athlete_ids:
         return SquadStatusOut(team_id=team_id, date=day, today=today, is_today=day == today, players=[])
 
+    comments = await _daily_comments(db, team_id, day, viewer, athlete_ids) if viewer else {}
     metrics_rows = await db.execute(
         select(DailyMetric).where(DailyMetric.athlete_id.in_(athlete_ids), DailyMetric.date == day)
     )
@@ -227,6 +233,7 @@ async def squad_status(
         load_7d, performance_7d = window.get(athlete_id, (0.0, None))
         players.append(
             SquadPlayerOut(
+                daily_comments=comments.get(athlete_id),
                 athlete_id=athlete_id,
                 name=name,
                 avatar_url=avatar_service.avatar_url(athlete_id, path),
@@ -589,3 +596,53 @@ async def team_injuries(db: AsyncSession, team_id: uuid.UUID, day: date) -> Team
         recent=recent,
         hotspots=hotspots,
     )
+
+
+async def save_daily_comment(
+    db: AsyncSession, team_id: uuid.UUID, athlete_id: uuid.UUID, day: date, viewer: User, text: str
+) -> None:
+    if day > await local_today(db, team_id):
+        raise HTTPException(422, "Нельзя комментировать будущие дни")
+    key = dict(team_id=team_id, date=day, athlete_id=athlete_id, author_id=viewer.id)
+    text = text.strip()
+    if text:
+        stmt = insert(DailyComment).values(**key, text=text)
+        await db.execute(stmt.on_conflict_do_update(index_elements=list(key), set_={"text": text}))
+    else:
+        await db.execute(delete(DailyComment).filter_by(**key))
+    audit_service.log(
+        db,
+        viewer.id,
+        "daily_comment.save" if text else "daily_comment.delete",
+        "athlete",
+        athlete_id,
+        {"team_id": str(team_id), "day": day.isoformat()},
+    )
+    await db.commit()
+
+
+async def _daily_comments(
+    db: AsyncSession, team_id: uuid.UUID, day: date, viewer: User, athlete_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[DailyCommentOut]]:
+    # Пустой список разрешает создание, отсутствие ключа скрывает поле ввода.
+    author = aliased(User)
+    rows = await db.execute(
+        select(User.id, DailyComment.text, author.id, author.last_name, author.first_name)
+        .outerjoin(
+            DailyComment,
+            and_(
+                DailyComment.athlete_id == User.id, DailyComment.team_id == team_id, DailyComment.date == day
+            ),
+        )
+        .outerjoin(author, author.id == DailyComment.author_id)
+        .where(User.id.in_(athlete_ids), authz.active_team_staff_scope(viewer.id, User.id, team_id))
+        .order_by(author.last_name, author.first_name, author.id)
+    )
+    result: dict[uuid.UUID, list[DailyCommentOut]] = {}
+    for athlete_id, text, author_id, last, first in rows:
+        comments = result.setdefault(athlete_id, [])
+        if text:
+            comments.append(
+                DailyCommentOut(author=display_name(last, first), mine=author_id == viewer.id, text=text)
+            )
+    return result

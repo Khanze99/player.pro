@@ -424,6 +424,18 @@ const es: typeof ru = {
     weightLabel: 'Peso',
     noEntry: 'Sin encuesta ese día',
   },
+  dailyComments: {
+    title: 'Comentarios del equipo técnico',
+    staff: 'Personal',
+    me: 'Tú',
+    add: '+ Añadir',
+    edit: 'Editar el mío',
+    remove: 'Eliminar',
+    confirm: '¿Eliminar tu comentario?',
+    hint: '¿Qué debe tener en cuenta el equipo técnico?',
+    private: 'Solo para el personal',
+    error: 'No se pudo guardar. Inténtalo de nuevo.',
+  },
   coach: {
     title: 'Plantilla',
     ready: 'Listos',

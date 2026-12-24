@@ -58,7 +58,14 @@ export interface Me {
 
 // ------------------------------------------------------------ Squad Status
 
+export interface DailyComment {
+  author: string;
+  mine: boolean;
+  text: string;
+}
+
 export interface SquadPlayer {
+  daily_comments?: DailyComment[] | null;
   avatar_url?: string | null;
   athlete_id: string;
   name: string;

@@ -420,6 +420,18 @@ const en: typeof ru = {
     weightLabel: 'Weight',
     noEntry: 'No survey for this day',
   },
+  dailyComments: {
+    title: 'Staff comments',
+    staff: 'Staff',
+    me: 'You',
+    add: '+ Add',
+    edit: 'Edit mine',
+    remove: 'Delete',
+    confirm: 'Delete your comment?',
+    hint: 'What should staff know?',
+    private: 'Staff only',
+    error: 'Could not save. Please try again.',
+  },
   coach: {
     title: 'Squad',
     ready: 'Ready',

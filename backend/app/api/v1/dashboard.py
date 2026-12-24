@@ -5,7 +5,7 @@ from fastapi import APIRouter, Response
 
 from app.api.deps import CurrentUser, DbSession
 from app.core import authz
-from app.schemas.dashboard import SquadStatusOut, TeamInjuriesOut, TeamSummaryOut
+from app.schemas.dashboard import DailyCommentIn, SquadStatusOut, TeamInjuriesOut, TeamSummaryOut
 from app.services import dashboard_service
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
@@ -38,3 +38,16 @@ async def team_injuries(team_id: uuid.UUID, user: CurrentUser, db: DbSession, da
     return await dashboard_service.team_injuries(
         db, team_id, day or await dashboard_service.local_today(db, team_id)
     )
+
+
+@router.put("/teams/{team_id}/athletes/{athlete_id}/comments/{day}", status_code=204)
+async def save_daily_comment(
+    team_id: uuid.UUID,
+    athlete_id: uuid.UUID,
+    day: date,
+    body: DailyCommentIn,
+    user: CurrentUser,
+    db: DbSession,
+):
+    await authz.require_active_team_staff_for_athlete(db, user, team_id, athlete_id)
+    await dashboard_service.save_daily_comment(db, team_id, athlete_id, day, user, body.text)

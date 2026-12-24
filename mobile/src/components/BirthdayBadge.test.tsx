@@ -4,6 +4,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import type { AppNotification, SquadPlayer } from '@/api/types';
 import Notifications from '@/app/notifications';
 import { BirthdayBadge } from '@/components/BirthdayBadge';
+import { CommentPreview } from '@/components/DailyComments';
 import { PlayerRow } from '@/components/CoachHome';
 import { SquadRestrictions } from '@/components/SquadRestrictions';
 import { defaultTheme } from '@/theme/tokens';
@@ -203,4 +204,21 @@ describe('birthday in the squad and bell', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/athlete/[id]', params: { id: 'athlete-1', name: 'Демо Игрок' } });
     expect(elements(tree).find((node) => node.type === BirthdayBadge)?.props.today).toBe(false);
   });
+});
+
+it('показывает комментарии штаба на главной, до двух строк на автора', () => {
+  const comments = [
+    { author: 'Тренер', text: 'Проверить технику', mine: true },
+    { author: 'Массажист', text: 'После тренировки', mine: false },
+  ];
+  const row = PlayerRow({ player: { ...player, daily_comments: comments }, last: true });
+  const preview = elements(row).find(el => el.type === CommentPreview);
+  expect(preview?.props).toMatchObject({ comments });
+  const notes = CommentPreview({ comments });
+  expect(elements(notes).filter(el => el.props.numberOfLines === 2)).toHaveLength(2);
+  for (const c of comments) {
+    expect(textOf(notes)).toContain(c.author);
+    expect(textOf(notes)).toContain(c.text);
+  }
+  expect(CommentPreview({ comments: [] })).toBeNull();
 });

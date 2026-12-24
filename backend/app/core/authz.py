@@ -682,3 +682,10 @@ def appointment_roles(athlete_id):
         )
         .correlate(AppointmentSlot, Appointment)
     )
+
+
+async def require_active_team_staff_for_athlete(
+    db: AsyncSession, viewer: User, team_id: uuid.UUID, athlete_id: uuid.UUID
+) -> None:
+    if not await db.scalar(select(active_team_staff_scope(viewer.id, athlete_id, team_id))):
+        raise _forbidden()

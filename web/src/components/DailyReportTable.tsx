@@ -80,6 +80,11 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
                   <p className="font-medium text-[var(--text)] truncate">{player.name || "Спортсмен"}</p>
                   {player.is_birthday && <BirthdayBadge label={!reportDay ? "Сегодня день рождения" : "День рождения"} />}
                 </div>
+                {player.daily_comments?.map((c, i) => (
+                  <p key={i} className="mt-1 line-clamp-2 border-l-2 border-[var(--accent)] pl-2 text-xs [overflow-wrap:anywhere]">
+                    <strong>{c.author || "Штаб"}</strong> · {c.text}
+                  </p>
+                ))}
                 {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{!reportDay ? "Сегодня день рождения" : "День рождения"}</p>}
                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                   {!showRestrictions && <RestrictionTag restriction={player} />}

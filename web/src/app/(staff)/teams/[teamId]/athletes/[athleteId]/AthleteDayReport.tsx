@@ -1,3 +1,4 @@
+import { DailyComments } from "@/components/DailyComments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -45,6 +46,10 @@ export async function AthleteDayReport({ teamId, athleteId, token, day: requeste
         <ReportDatePicker day={day} today={squad.today} />
       </header>
       <RestrictionTag restriction={player} />
+      {player?.daily_comments && (
+        <DailyComments key={`${teamId}-${athleteId}-${squad.date}`} teamId={teamId}
+          athleteId={athleteId} day={squad.date} comments={player.daily_comments} />
+      )}
       <DayDetailPanel key={`wellness-${day}`} entries={wellness} initialDate={day} />
       {wellness.length > 0 && (
         <ReadinessBreakdownPanel key={`breakdown-${day}`} athleteId={athleteId} latestDate={day} dayOnly />

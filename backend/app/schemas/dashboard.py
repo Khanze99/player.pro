@@ -23,10 +23,22 @@ class SquadRestrictionOut(BaseModel):
     comment: str | None
 
 
+class DailyCommentIn(BaseModel):
+    model_config = {"extra": "forbid"}
+    text: str = Field(max_length=500, pattern=r"^[^\x00]*$")
+
+
+class DailyCommentOut(BaseModel):
+    author: str
+    mine: bool
+    text: str
+
+
 class SquadPlayerOut(BaseModel):
     """Строка экрана Squad Status (раздел 3.2 ТЗ)."""
 
     athlete_id: uuid.UUID
+    daily_comments: list[DailyCommentOut] | None = None
     avatar_url: str | None = None
     name: str
     position: str | None

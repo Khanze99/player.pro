@@ -14,6 +14,7 @@ import type { SquadPlayer } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { BirthdayBadge } from '@/components/BirthdayBadge';
 import { RefreshableScroll } from '@/components/PullToRefresh';
+import { CommentPreview } from '@/components/DailyComments';
 import { hasSquadRestrictions, SquadRestrictions } from '@/components/SquadRestrictions';
 import { Screen } from '@/components/Screen';
 import { StatTile } from '@/components/StatTile';
@@ -127,6 +128,7 @@ export function PlayerRow({ player, last, isToday = true }: { player: SquadPlaye
         </View>
       </View>
       {showRestrictions && <SquadRestrictions player={player} />}
+      <CommentPreview comments={player.daily_comments} />
     </Pressable>
   );
 }

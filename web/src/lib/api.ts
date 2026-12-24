@@ -130,6 +130,11 @@ export const api = {
   transferMember: (fromTeamId: string, userId: string, token: string, data: TransferPayload) =>
     post<TeamMember>(`/teams/${fromTeamId}/members/${userId}/transfer`, token, data),
 
+  saveDailyComment: (teamId: string, athleteId: string, day: string, text: string, token: string) =>
+    request<void>(`/dashboard/teams/${teamId}/athletes/${athleteId}/comments/${day}`, token, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }),
+    }),
+
   squadStatus: (teamId: string, token: string, day?: string) =>
     request<SquadStatus>(`/dashboard/teams/${teamId}/squad-status${qs({ day })}`, token),
 

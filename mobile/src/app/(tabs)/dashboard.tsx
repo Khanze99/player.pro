@@ -23,6 +23,7 @@ import { activeTeamStore } from '@/auth/activeTeam';
 import { TeamBadge } from '@/components/TeamBadge';
 import { Donut } from '@/components/Donut';
 import { RefreshableScroll } from '@/components/PullToRefresh';
+import { CommentPreview } from '@/components/DailyComments';
 import { hasSquadRestrictions, SquadRestrictions } from '@/components/SquadRestrictions';
 import { Screen } from '@/components/Screen';
 import { Segmented } from '@/components/Segmented';
@@ -315,6 +316,7 @@ function PlayerRow({ player, tab }: { player: SquadPlayer; tab: StatusTab }) {
         </View>
       </View>
       {showRestrictions && <SquadRestrictions player={player} />}
+      <CommentPreview comments={player.daily_comments} />
     </Pressable>
   );
 }

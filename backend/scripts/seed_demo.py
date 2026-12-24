@@ -30,6 +30,7 @@ from app.models.audit import AuditLog  # noqa: E402
 from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord  # noqa: E402
 from app.models.consent import DataConsent  # noqa: E402
 from app.models.cycle import CycleLog, CycleSettings  # noqa: E402
+from app.models.daily_comment import DailyComment  # noqa: E402
 from app.models.enums import (  # noqa: E402
     AttendanceStatus,
     AvailabilityStatus,
@@ -507,6 +508,8 @@ DEMO_OWNED: tuple[tuple[type, str], ...] = (
     (AppointmentRequest, "actor_id"),
     (Appointment, "athlete_id"),
     (AppointmentSlot, "specialist_id"),
+    (DailyComment, "athlete_id"),
+    (DailyComment, "author_id"),
     (DailyMetric, "athlete_id"),
     (Streak, "athlete_id"),
     (RpeEntry, "athlete_id"),

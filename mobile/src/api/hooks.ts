@@ -193,6 +193,16 @@ export const useSquadStatus = (teamId: string | undefined) =>
     queryFn: () => api<SquadStatus>(`/dashboard/teams/${teamId}/squad-status`),
   });
 
+export function useSaveDailyComment(teamId: string, athleteId: string, day: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api<void>(`/dashboard/teams/${teamId}/athletes/${athleteId}/comments/${day}`, {
+      method: 'PUT', body: JSON.stringify({ text }),
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['squad', teamId] }),
+  });
+}
+
 export const useTeamSummary = (teamId: string | undefined) =>
   useQuery({
     queryKey: ['team-summary', teamId],

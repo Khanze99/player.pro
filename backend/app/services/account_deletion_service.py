@@ -37,6 +37,7 @@ from app.models.audit import AuditLog
 from app.models.availability import AvailabilityBaseline, AvailabilityChange, AvailabilityRecord
 from app.models.consent import DataConsent
 from app.models.cycle import CycleLog, CycleSettings
+from app.models.daily_comment import DailyComment
 from app.models.enums import GlobalRole, InvitationStatus, UserStatus
 from app.models.event import Attendance, Event, EventWorkoutAthlete
 from app.models.exercise import Exercise
@@ -94,6 +95,8 @@ OWNED = [
     (NutritionTarget, NutritionTarget.user_id),
     (WeightGoal, WeightGoal.user_id),
     (AthleteProfile, AthleteProfile.user_id),
+    (DailyComment, DailyComment.athlete_id),
+    (DailyComment, DailyComment.author_id),
     (DailyMetric, DailyMetric.athlete_id),
     (Streak, Streak.athlete_id),
     (InjuryRecord, InjuryRecord.athlete_id),

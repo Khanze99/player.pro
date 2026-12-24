@@ -4,6 +4,7 @@ from app.models.availability import AvailabilityBaseline, AvailabilityChange, Av
 from app.models.branding import OrganizationBranding
 from app.models.consent import DataConsent
 from app.models.cycle import CycleLog, CycleSettings
+from app.models.daily_comment import DailyComment
 from app.models.enums import (
     AttendanceStatus,
     AvailabilityStatus,
@@ -112,6 +113,7 @@ __all__ = [
     "InjuryRecord",
     "Invitation",
     "InvitationTeam",
+    "DailyComment",
     "DailyMetric",
     "Streak",
     "Notification",

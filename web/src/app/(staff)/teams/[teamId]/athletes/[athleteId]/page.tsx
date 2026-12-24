@@ -1,3 +1,4 @@
+import { DailyComments } from "@/components/DailyComments";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -122,6 +123,10 @@ export default async function AthletePage({
       </header>
 
       <AvailabilityCard key={athleteId} athleteId={athleteId} />
+      {player?.daily_comments && (
+        <DailyComments key={`${teamId}-${athleteId}-${squad.date}`} teamId={teamId}
+          athleteId={athleteId} day={squad.date} comments={player.daily_comments} />
+      )}
 
       <WellnessHistoryPanel key={`${teamId}-${athleteId}`} teamId={teamId} athleteId={athleteId} />
 

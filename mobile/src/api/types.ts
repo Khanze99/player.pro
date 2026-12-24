@@ -266,7 +266,14 @@ export interface TeamMember {
 }
 
 // Squad Status — строка дашборда тренера (backend/app/schemas/dashboard.py)
+export interface DailyComment {
+  author: string;
+  mine: boolean;
+  text: string;
+}
+
 export interface SquadPlayer {
+  daily_comments?: DailyComment[] | null;
   avatar_url?: string | null;
   athlete_id: string;
   name: string;

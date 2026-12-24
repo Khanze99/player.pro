@@ -18,6 +18,7 @@ import {
   useAthleteWellnessHistory,
 } from '@/api/hooks';
 import type { RpeEntry, WellnessEntry } from '@/api/types';
+import { DailyComments } from '@/components/DailyComments';
 import { AvailabilityCard } from '@/components/AvailabilityCard';
 import { ActivityHeatmap } from '@/components/ActivityHeatmap';
 import { BodyMap } from '@/components/BodyMap';
@@ -182,7 +183,7 @@ export default function AthleteReport() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View style={styles.headerMain}>
             <MicroLabel>{t('athleteReport.title')}</MicroLabel>
@@ -200,6 +201,7 @@ export default function AthleteReport() {
         </View>
 
         <AvailabilityCard key={params.id} athleteId={params.id} />
+        <DailyComments athleteId={params.id} />
 
         <View style={styles.card}>
           <View style={styles.cardHead}>
