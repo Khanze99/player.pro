@@ -7,15 +7,24 @@ import type { DailyComment } from '@/api/types';
 import { activeTeamStore } from '@/auth/activeTeam';
 import { spacing, type Theme, useStyles, useTheme } from '@/theme';
 
+function useCommentAuthor() {
+  const { t } = useTranslation();
+  return ({ author, author_role, mine }: DailyComment) => {
+    const role = author_role && t(`profile.teamRole.${author_role}` as const);
+    if (author && role) return `${author} - ${role}`;
+    return author || role || (mine ? t('dailyComments.me') : t('dailyComments.staff'));
+  };
+}
+
 export function CommentPreview({ comments }: { comments?: DailyComment[] | null }) {
   const styles = useStyles(makeStyles);
-  const { t } = useTranslation();
+  const commentAuthor = useCommentAuthor();
   if (!comments?.length) return null;
   return (
     <View style={styles.list}>
       {comments.map((c, i) => (
         <Text key={i} style={styles.note} numberOfLines={2}>
-          <Text style={styles.author}>{c.author || t('dailyComments.staff')}</Text> · {c.text}
+          <Text style={styles.author}>{commentAuthor(c)}</Text> · {c.text}
         </Text>
       ))}
     </View>
@@ -40,6 +49,7 @@ function Editor({ teamId, athleteId, day, comments }: Props) {
   const th = useTheme();
   const styles = useStyles(makeStyles);
   const { t, i18n } = useTranslation();
+  const commentAuthor = useCommentAuthor();
   const mine = comments.find(c => c.mine)?.text ?? '';
   const [draft, setDraft] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -65,7 +75,7 @@ function Editor({ teamId, athleteId, day, comments }: Props) {
       </View>
       {comments.map((c, i) => c.mine && draft !== null ? null : (
         <View key={i}>
-          <Text style={styles.author}>{c.mine ? t('dailyComments.me') : c.author || t('dailyComments.staff')}</Text>
+          <Text style={styles.author}>{commentAuthor(c)}</Text>
           <Text style={styles.body}>{c.text}</Text>
         </View>
       ))}

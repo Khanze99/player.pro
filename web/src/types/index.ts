@@ -59,6 +59,7 @@ export interface Me {
 // ------------------------------------------------------------ Squad Status
 
 export interface DailyComment {
+  author_role?: TeamRole | null;
   author: string;
   mine: boolean;
   text: string;

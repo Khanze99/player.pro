@@ -4,11 +4,15 @@ from sqlalchemy import delete
 
 from app.models.enums import TeamRole
 from app.models.team import Team, TeamMembership
+from app.models.user import User
 from tests.test_authz import build_org
 
 
 async def test_daily_comments(client, db):
     org = await build_org(client)
+    coach = await db.get(User, uuid.UUID(org["coach"]["user_id"]))
+    coach.first_name, coach.last_name = "Иван", "Петров"
+    await db.commit()
     athlete = org["athlete1"]["user_id"]
     base = f"/api/v1/dashboard/teams/{org['team_id']}"
     url = f"{base}/athletes/{athlete}/comments/2025-01-02"
@@ -29,6 +33,10 @@ async def test_daily_comments(client, db):
     assert await put("coach", "  бег  ") == 204
     assert await put("medic", "отдых") == 204
     assert {c["text"]: c["mine"] for c in await comments("coach")} == {"бег": True, "отдых": False}
+    by_text = {c["text"]: c for c in await comments("medic")}
+    assert by_text["бег"]["author"] == "Иван Петров"
+    assert by_text["бег"]["author_role"] == "coach"
+    assert by_text["отдых"]["author_role"] == "medic"
     assert await comments("coach", "2025-01-01") == []
     await db.execute(
         delete(TeamMembership).where(TeamMembership.user_id == uuid.UUID(org["admin"]["user_id"]))
@@ -53,7 +61,7 @@ async def test_daily_comments_scoped_to_team(client, db):
     second = Team(name="Вторая", org_id=first.org_id)
     db.add(second)
     await db.flush()
-    for member, role in (("coach", TeamRole.coach), ("athlete1", TeamRole.athlete)):
+    for member, role in (("coach", TeamRole.fitness_coach), ("athlete1", TeamRole.athlete)):
         db.add(TeamMembership(user_id=uuid.UUID(org[member]["user_id"]), team_id=second.id, team_role=role))
     second_id = second.id
     await db.commit()
@@ -66,4 +74,7 @@ async def test_daily_comments_scoped_to_team(client, db):
         response = await client.get(
             f"/api/v1/dashboard/teams/{team_id}/squad-status?day=2025-01-02", headers=coach
         )
-        assert [c["text"] for p in response.json()["players"] for c in p["daily_comments"]] == expected
+        comments = [c for p in response.json()["players"] for c in p["daily_comments"]]
+        assert [c["text"] for c in comments] == expected
+        if expected:
+            assert comments[0]["author_role"] == "fitness_coach"

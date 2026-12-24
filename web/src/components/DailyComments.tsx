@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Card } from "@/components/ui/Card";
+import { commentAuthor } from "@/lib/teamRoles";
 import type { DailyComment } from "@/types";
 
 type Props = { teamId: string; athleteId: string; day: string; comments: DailyComment[] };
@@ -40,7 +41,7 @@ export function DailyComments({ teamId, athleteId, day, comments }: Props) {
       </div>
       {comments.map((c, i) => c.mine && draft !== null ? null : (
         <div key={i} className="border-l-2 border-[var(--accent)] pl-3">
-          <div className="text-xs text-[var(--text-muted)]">{c.mine ? "Вы" : c.author || "Сотрудник штаба"}</div>
+          <div className="text-xs text-[var(--text-muted)]">{commentAuthor(c)}</div>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{c.text}</p>
         </div>
       ))}

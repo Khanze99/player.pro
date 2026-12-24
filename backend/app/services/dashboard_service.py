@@ -23,6 +23,7 @@ from app.models.consent import DataConsent
 from app.models.cycle import CycleLog
 from app.models.daily_comment import DailyComment
 from app.models.enums import (
+    STAFF_ROLES,
     AttendanceStatus,
     AvailabilityStatus,
     ConsentAudience,
@@ -627,7 +628,14 @@ async def _daily_comments(
     # Пустой список разрешает создание, отсутствие ключа скрывает поле ввода.
     author = aliased(User)
     rows = await db.execute(
-        select(User.id, DailyComment.text, author.id, author.last_name, author.first_name)
+        select(
+            User.id,
+            DailyComment.text,
+            author.id,
+            author.last_name,
+            author.first_name,
+            TeamMembership.team_role,
+        )
         .outerjoin(
             DailyComment,
             and_(
@@ -635,14 +643,27 @@ async def _daily_comments(
             ),
         )
         .outerjoin(author, author.id == DailyComment.author_id)
+        .outerjoin(
+            TeamMembership,
+            and_(
+                TeamMembership.user_id == author.id,
+                TeamMembership.team_id == DailyComment.team_id,
+                TeamMembership.team_role.in_(STAFF_ROLES),
+            ),
+        )
         .where(User.id.in_(athlete_ids), authz.active_team_staff_scope(viewer.id, User.id, team_id))
         .order_by(author.last_name, author.first_name, author.id)
     )
     result: dict[uuid.UUID, list[DailyCommentOut]] = {}
-    for athlete_id, text, author_id, last, first in rows:
+    for athlete_id, text, author_id, last, first, role in rows:
         comments = result.setdefault(athlete_id, [])
         if text:
             comments.append(
-                DailyCommentOut(author=display_name(last, first), mine=author_id == viewer.id, text=text)
+                DailyCommentOut(
+                    author=" ".join(part for part in (first, last) if part),
+                    author_role=role,
+                    mine=author_id == viewer.id,
+                    text=text,
+                )
             )
     return result

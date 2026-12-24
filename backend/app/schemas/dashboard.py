@@ -14,6 +14,7 @@ from app.models.enums import (
     InjuryStatus,
     InjuryType,
     SymptomType,
+    TeamRole,
 )
 
 
@@ -30,6 +31,7 @@ class DailyCommentIn(BaseModel):
 
 class DailyCommentOut(BaseModel):
     author: str
+    author_role: TeamRole | None
     mine: bool
     text: str
 

@@ -208,13 +208,15 @@ describe('birthday in the squad and bell', () => {
 
 it('показывает комментарии штаба на главной, до двух строк на автора', () => {
   const comments = [
-    { author: 'Тренер', text: 'Проверить технику', mine: true },
-    { author: 'Массажист', text: 'После тренировки', mine: false },
+    { author: 'Иван Петров', author_role: 'coach' as const, text: 'Проверить технику', mine: true },
+    { author: 'Анна Орлова', author_role: 'medic' as const, text: 'После тренировки', mine: false },
   ];
   const row = PlayerRow({ player: { ...player, daily_comments: comments }, last: true });
   const preview = elements(row).find(el => el.type === CommentPreview);
   expect(preview?.props).toMatchObject({ comments });
   const notes = CommentPreview({ comments });
+  expect(textOf(notes)).toContain('Иван Петров - Тренер');
+  expect(textOf(notes)).toContain('Анна Орлова - Врач');
   expect(elements(notes).filter(el => el.props.numberOfLines === 2)).toHaveLength(2);
   for (const c of comments) {
     expect(textOf(notes)).toContain(c.author);

@@ -267,6 +267,7 @@ export interface TeamMember {
 
 // Squad Status — строка дашборда тренера (backend/app/schemas/dashboard.py)
 export interface DailyComment {
+  author_role?: TeamRole | null;
   author: string;
   mine: boolean;
   text: string;

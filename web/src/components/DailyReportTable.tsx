@@ -7,6 +7,7 @@ import { BirthdayBadge } from "@/components/BirthdayBadge";
 import { reasonLabel } from "@/lib/reasons";
 import { zoneFromNormalized } from "@/lib/wellness";
 import { zoneColorVar } from "@/lib/zone";
+import { commentAuthor } from "@/lib/teamRoles";
 import type { ReadinessBreakdown, ReadinessComponent, SquadPlayer } from "@/types";
 
 // Значения опроса за выбранный день с переходом к отчёту игрока.
@@ -82,7 +83,7 @@ export function DailyReportTable({ teamId, players, breakdowns, reportDay }: Pro
                 </div>
                 {player.daily_comments?.map((c, i) => (
                   <p key={i} className="mt-1 line-clamp-2 border-l-2 border-[var(--accent)] pl-2 text-xs [overflow-wrap:anywhere]">
-                    <strong>{c.author || "Штаб"}</strong> · {c.text}
+                    <strong>{commentAuthor(c)}</strong> · {c.text}
                   </p>
                 ))}
                 {player.is_birthday && <p className="text-[11px] text-[var(--accent)]">{!reportDay ? "Сегодня день рождения" : "День рождения"}</p>}
